@@ -1,5 +1,25 @@
 .idea/
 .venv/
+.vscode/
+venv/
+
+# Local configuration and credentials
+.env
+.env.*
+.envrc
+.direnv/
+.aws/
+.ssh/
+.netrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+secrets.*
+secrets/
 
 # Python artifacts
 __pycache__/
@@ -15,9 +35,38 @@ __pycache__/
 .DS_Store
 
 # Generated audio fingerprints / temporary outputs
-music_db/fingerprints.pkl
+*.pkl
+*.pickle
+*.db
+*.sqlite*
+*.npy
+*.npz
+*.tmp
+*.pid
+*.log
+*.csv
+*.zip
+*.tar
+*.gz
+*.7z
+*.html
+!/docs/constellations.template.html
 tmp/
 outputs/
+results/
+recordings/
+
+# The three existing synthetic WAVs stay tracked. Never add new recordings.
+*.wav
+*.mp3
+*.flac
+*.aiff
+*.aac
+*.m4a
+*.ogg
+*.opus
+*.mp4
+*.webm
 
 # Local datasets (keep out of git; may be large)
 data/

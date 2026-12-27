@@ -1,10 +1,14 @@
 # Building a Shazam‑like music recogniser
 
+> Historical notes on the initial prototype. For the current implementation,
+> see the [v2 walkthrough and audit](docs/auditoria.md). Version 2 uses 36-bit
+> keys. The desktop app applies the acceptance threshold after ranking.
+
 ## Overview
 
 This project implements a simplified version of the Shazam music‑recognition system entirely in Python.  It contains:
 
-* **Fingerprinting module (`fingerprint.py`)** – Implements the core audio fingerprinting algorithm described by Avery Li‑Chun Wang for Shazam【799623276281538†L130-L145】【799623276281538†L193-L204】.  It converts audio into a constellation of time‑frequency peaks, hashes pairs of peaks into compact tokens and matches unknown recordings by clustering time‑offset votes【799623276281538†L193-L204】【799623276281538†L280-L338】.
+* **Fingerprinting module (`fingerprint.py`)** – Implements the core audio fingerprinting algorithm described by [Avery Li‑Chun Wang for Shazam](https://doi.org/10.5281/zenodo.1416340).  It converts audio into a constellation of time‑frequency peaks, hashes pairs of peaks into compact tokens and matches unknown recordings by clustering time‑offset votes.
 * **Database builder (`build_db.py`)** – Scans a directory of `.wav` files, extracts fingerprints and writes them to a pickled database.
 * **Graphical application (`app.py`)** – A PyQt6 desktop app that records audio from a microphone, fingerprints it and identifies the song from the database.
 
@@ -14,24 +18,24 @@ To make the system self‑contained, three synthetic “songs” have been gener
 
 ### Constellation maps
 
-Shazam’s algorithm begins by converting each track into a **constellation map** of spectrogram peaks.  For each short‑time Fourier transform window, the magnitude spectrum is computed and peaks that are larger than all neighbours in their local region are selected【799623276281538†L130-L145】.  Keeping only the highest‑amplitude peaks makes the representation robust to noise and equalisation【799623276281538†L130-L160】.  The resulting map is a sparse set of 
+Shazam’s algorithm begins by converting each track into a **constellation map** of spectrogram peaks.  For each short‑time Fourier transform window, the magnitude spectrum is computed and peaks that are larger than all neighbours in their local region are selected.  Keeping only the highest‑amplitude peaks makes the representation robust to noise and equalisation.  The resulting map is a sparse set of
 \((t, f)\) coordinates (time bin, frequency bin).
 
 ### Fast combinatorial hashing
 
-Searching directly over constellations would be slow.  Shazam therefore pairs each peak (anchor) with a set of nearby peaks and encodes the frequencies and time difference into a compact 32‑bit hash【799623276281538†L193-L204】.  In our implementation the hash uses 10 bits for each frequency and 12 bits for the time difference.  Pairing increases the entropy of the tokens compared with single peaks, reducing false matches and accelerating the search【799623276281538†L229-L244】.
+Searching directly over constellations would be slow.  Shazam therefore pairs each peak (anchor) with a set of nearby peaks and encodes the frequencies and time difference into a compact 32‑bit hash.  In our implementation the hash uses 10 bits for each frequency and 12 bits for the time difference.  Pairing increases the entropy of the tokens compared with single peaks, reducing false matches and accelerating the search.
 
 For each anchor peak we pair it with up to *fan* other peaks that occur shortly after it (up to 200 time bins ahead).  Each pair yields a hash and stores the anchor time as the offset.  In the database these hashes are mapped to track IDs and offsets.
 
 ### Searching and scoring
 
-To recognise a query, its constellation map is hashed in the same way.  For every query hash found in the database we retrieve all matching track/offset pairs.  For each candidate track, we accumulate a histogram of *time differences* between the database offset and the query offset.  If the query and database track match, many hashes will align at a common time shift.  Wang’s paper proposes detecting a significant peak in this histogram to declare a match【799623276281538†L280-L338】.  Our implementation returns the track with the largest histogram peak as long as it exceeds a small threshold.
+To recognise a query, its constellation map is hashed in the same way.  For every query hash found in the database we retrieve all matching track/offset pairs.  For each candidate track, we accumulate a histogram of *time differences* between the database offset and the query offset.  If the query and database track match, many hashes will align at a common time shift.  Wang’s paper proposes detecting a significant peak in this histogram to declare a match.  Our implementation returns the track with the largest histogram peak as long as it exceeds a small threshold.
 
-This “astronavigation” approach allows recognition despite heavy noise, compression and partial recordings【799623276281538†L170-L180】【799623276281538†L280-L338】.  The database stores only hashed tokens; the original audio is not required for matching.
+This “astronavigation” approach allows recognition despite heavy noise, compression and partial recordings.  The database stores only hashed tokens; the original audio is not required for matching.
 
 ## Music database
 
-You need a collection of songs and metadata for fingerprinting.  An excellent choice is the **Free Music Archive (FMA) dataset**, which was designed for music information retrieval tasks.  According to its repository, FMA contains **106 574 tracks** totalling **917 GiB of Creative‑Commons licensed audio** from 16 341 artists and 14 854 albums【646472324112212†L319-L323】.  It provides full‑length high‑quality audio together with rich metadata, genre hierarchies, tags and pre‑computed features【646472324112212†L319-L347】.  The dataset is distributed in several sizes: `fma_small.zip` (8 000 tracks of 30‑second excerpts, ~7.2 GiB), `fma_medium.zip` (25 000 tracks), `fma_large.zip` (106 574 tracks of 30‑second excerpts) and `fma_full.zip` (the complete tracks)【646472324112212†L349-L359】.  For prototyping you can download the small subset and extract the `.wav` files.
+You need a collection of songs and metadata for fingerprinting.  An excellent choice is the [Free Music Archive (FMA) dataset](https://github.com/mdeff/fma#acknowledgments-and-licenses), which was designed for music information retrieval tasks.  According to its repository, FMA contains **106 574 tracks** totalling **917 GiB of Creative‑Commons licensed audio** from 16 341 artists and 14 854 albums.  It provides full‑length high‑quality audio together with rich metadata, genre hierarchies, tags and pre‑computed features.  The dataset is distributed in several sizes: `fma_small.zip` (8 000 tracks of 30‑second excerpts, ~7.2 GiB), `fma_medium.zip` (25 000 tracks), `fma_large.zip` (106 574 tracks of 30‑second excerpts) and `fma_full.zip` (the complete tracks).  For prototyping you can download the small subset and convert its MP3 files locally using `prepare_fma.py`.
 
 To build a local database:
 
@@ -75,4 +79,4 @@ Because audio capture and PyQt cannot be demonstrated in this environment, the c
 
 ## Conclusion
 
-The provided modules illustrate the core principles behind Shazam’s industrial‑strength audio search engine: creating robust spectrogram peak constellations, combining peaks into high‑entropy hash tokens and matching by aligning time offsets【799623276281538†L130-L145】【799623276281538†L280-L338】.  By building the system from scratch you gain insight into how real music recognition services work and how to adapt them to your own applications.  To scale the system, pair the fingerprinting code with a large Creative‑Commons music dataset such as FMA【646472324112212†L319-L359】 and explore optimisations like efficient storage and parallel search.
+The provided modules illustrate the core principles behind Shazam’s industrial‑strength audio search engine: creating robust spectrogram peak constellations, combining peaks into high‑entropy hash tokens and matching by aligning time offsets.  By building the system from scratch you gain insight into how real music recognition services work and how to adapt them to your own applications.  To scale the system, pair the fingerprinting code with a large Creative‑Commons music dataset such as FMA and explore optimisations like efficient storage and parallel search.

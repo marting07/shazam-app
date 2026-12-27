@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constelaciones sonoras · MiniShazam</title>
+<style>
+:root{--paper:#f7f5ee;--ink:#102b30;--sea:#007960;--rule:#c4d0c7;--orange:#ff8256}
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.45 "Avenir Next","Helvetica Neue",sans-serif}
+main{width:min(1140px,92%);margin:auto;padding:24px 0 50px}
+aside,header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header,footer{border-block:1px solid var(--ink);padding:12px 0}
+header,b,small,output,footer,.tag{font:600 12px/1.5 "SFMono-Regular",Menlo,monospace;letter-spacing:.035em}
+header,.tag{text-transform:uppercase;letter-spacing:.12em}
+a,.tag{color:var(--sea)}
+h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.07}
+h1{font-size:clamp(39px,6vw,78px);margin:25px 0 10px}
+h2{font-size:clamp(28px,3vw,43px);margin:8px 0 14px}
+p{margin:0 0 14px;max-width:78ch}
+section{border-top:1px solid var(--rule);margin-top:24px;padding-top:19px}
+nav{gap:5px;justify-content:flex-start}
+button,select{font:inherit;font-size:14px;border:1px solid #9cb1a7;background:transparent;color:inherit;padding:7px 12px;border-radius:5px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+button:hover,select:hover{border-color:var(--sea)}
+canvas{display:block;width:100%;background:var(--ink);border-radius:5px;height:260px}
+#map{height:clamp(265px,31vw,380px);cursor:crosshair;margin:13px 0 10px}
+aside{justify-content:flex-start;gap:18px;font-size:14px}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#139d82;margin-right:6px}
+i.anchor{background:var(--orange)}i.target{background:#e5b129}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+figure{margin:0;min-width:0}
+figcaption{margin:6px 0;font-weight:600}
+.panel{padding:16px 20px;background:#e2ece4;border-left:3px solid var(--sea);margin:15px 0}
+output{display:block;font-size:15px;line-height:1.8;overflow-wrap:anywhere}
+#decision{font-size:18px;margin:0 0 10px}
+footer{margin-top:30px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}main{width:94%}header,footer{font-size:10px}button,select{padding:8px}section{margin-top:15px}.panel{padding:10px}aside{gap:10px}output{font-size:13px}}
+</style>
+<main>
+<header><span>MiniShazam &nbsp; / &nbsp; Laboratorio de audio</span><a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Wang · ISMIR 2003 ↗</a></header>
+<h1>Constelaciones sonoras</h1>
+<p id="intro"></p>
+<section>
+<div class="tag">01 &nbsp; / &nbsp; Figura 1 · Tiempo y frecuencia</div>
+<h2>Del espectro a la huella</h2>
+<div class="row">
+<nav aria-label="Capas del gráfico">
+<button data-mode="spectrum">Espectrograma</button>
+<button data-mode="peaks">Constelación</button>
+<button data-mode="both">Superponer</button>
+<button data-mode="pairs">Pares</button>
+</nav>
+<label>Rango <select id="range"><option value="auto">Ajustar a picos</option><option value="full">Espectro completo</option></select></label>
+</div>
+<canvas id="map" aria-label="Picos espectrales por tiempo y frecuencia. Selecciona un ancla con el puntero o los botones inferiores."></canvas>
+<aside><span><i></i>Pico</span><span><i class="anchor"></i>Ancla</span><span><i class="target"></i>Destino</span><small id="stats"></small></aside>
+<div class="panel">
+<div class="row">
+<strong>Elige un pico en el gráfico para ver sus pares</strong>
+<nav><button id="prev" aria-label="Ancla anterior">←</button><button id="next" aria-label="Ancla siguiente">→</button><label>Par <select id="pair"></select></label></nav>
+</div>
+<output id="formula" aria-live="polite"></output>
+<div id="hits"></div>
+</div>
+<p id="explain"></p>
+</section>
+<section>
+<div class="tag">02 &nbsp; / &nbsp; Figuras 2 y 3 · Alineación</div>
+<h2>¿En qué segundo empieza el fragmento?</h2>
+<p>Compara los dos candidatos. Cada punto indica que una huella apareció en la consulta y en la pista. Una diagonal ascendente reúne coincidencias que proponen el mismo inicio.</p>
+<nav id="candidates" aria-label="Pista de referencia"></nav>
+<div class="grid">
+<figure><figcaption>Consulta (s) × pista (s)</figcaption><canvas id="scatter" aria-label="Coincidencias temporales entre consulta y pista"></canvas></figure>
+<figure><figcaption>Desfase (s) × votos</figcaption><canvas id="hist" aria-label="Histograma de votos por desfase"></canvas></figure>
+</div>
+<div class="panel"><p id="decision"></p><output id="vote"></output></div>
+<p>La puntuación es la altura del máximo. Cada candidato tiene su propia escala vertical de votos. Si varias barras caen en el mismo píxel se ve la más alta. En naranja se destaca un desfase máximo, incluso si hay empate.</p>
+</section>
+<footer><span id="settings"></span><a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=5">Criterio estadístico del artículo ↗</a></footer>
+</main>
+<script type="application/json" id="trace">__TRACE__</script>
+<script>
+'use strict';
+const d=JSON.parse(document.getElementById('trace').textContent);
+const el=id=>document.getElementById(id), sec=d.hop/d.sr, hz=d.sr/d.window;
+const fmt=n=>n.toLocaleString('es-MX'), fixed=n=>n.toFixed(3);
+const mint='#6ef4cf', gold='#ffdb67', coral='#ff8256';
+const groups=new Map(d.peaks.map(([t,f])=>[[t,f].join(),[]]));
+// Arithmetic division preserves all 36 bits. JS bitwise operators truncate to 32.
+const T=2**d.deltaBits,F=2**d.frequencyBits;
+for(const [h,t] of d.hashes){
+ const a=Math.floor(h/T/F), b=Math.floor(h/T)%F, delta=h%T;
+ groups.get([t,a].join()).push({t:t+delta,f:b,h,delta});
+}
+const peaks=d.peaks.map(([t,f])=>({t,f,pairs:groups.get([t,f].join())})).sort((a,b)=>a.t-b.t||a.f-b.f);
+let mode='pairs', index=0, selected=0, graph;
+const maxBin=peaks.reduce((m,p)=>Math.max(m,p.f),0);
+const ceiling=Math.min(d.rows-1,Math.max(100,Math.ceil(maxBin*1.04)));
+const source=d.tracks[0], duration=d.seconds;
+el('intro').textContent='Explora una consulta de aproximadamente '+duration.toFixed(1)+' s de la pista '+source.name+'. Los puntos, pares y votos vienen del motor de este repositorio. El ejemplo compara dos archivos locales.';
+el('stats').textContent=fmt(peaks.length)+' picos · '+fmt(d.hashes.length)+' pares · '+fmt(d.hashes.filter(([h])=>h%T===0).length)+' simultáneos';
+el('settings').textContent=fmt(d.sr)+' Hz · Ventana '+d.window+' · Salto '+d.hop+' · Umbral > '+d.threshold+' dB';
+const heat=document.createElement('canvas'), bytes=atob(d.pixels);
+heat.width=d.frames;heat.height=d.rows;
+const ctx=heat.getContext('2d'), img=ctx.createImageData(d.frames,d.rows);
+for(let i=0;i<bytes.length;i++){
+ const v=bytes.charCodeAt(i)/255;
+ const j=4*((d.rows-1-Math.floor(i/d.frames))*d.frames+i%d.frames);
+ img.data.set([11+240*v*v,32+205*v,42+130*Math.sin(v*2.7),255],j);
+}
+ctx.putImageData(img,0,0);
+
+function axes(id,x0,x1,y1,unit=''){
+ const c=el(id), w=c.clientWidth, h=c.clientHeight, ratio=window.devicePixelRatio||1;
+ c.width=w*ratio;c.height=h*ratio;
+ const g=c.getContext('2d');g.scale(ratio,ratio);
+ const left=unit?55:46, top=17, ww=w-left-22, hh=h-top-31;
+ const x=v=>left+(v-x0)*ww/(x1-x0), y=v=>top+hh-v*hh/y1;
+ g.font='11px Menlo,monospace';g.fillStyle='#daf1e7';g.strokeStyle='#335258';
+ g.textAlign='right';
+ for(let i=0;i<=4;i++){
+  const val=Math.round(y1*i/4);
+  g.fillText(String(val)+unit,left-7,y(val)+4);
+  g.beginPath();g.moveTo(left,y(val));g.lineTo(left+ww,y(val));g.stroke();
+ }
+ g.textAlign='center';
+ const ticks=w<420?4:5;
+ for(let i=0;i<=ticks;i++){
+  const v=x0+(x1-x0)*i/ticks;
+  g.fillText(Number(v.toFixed(2))+'s',x(v),h-10);
+ }
+ return {g,x,y,left,top,ww,hh};
+}
+function drawMap(){
+ const limit=el('range').value==='full'?d.rows-1:ceiling;
+ graph=axes('map',0,duration,Math.round(limit*hz),'');
+ const {g,x,y,left,top,ww,hh}=graph;
+ g.textAlign='left';g.fillText('Hz',5,11);
+ if(mode==='spectrum'||mode==='both'){
+  g.globalAlpha=mode==='both' ? .72 : 1;
+  g.drawImage(heat,0,d.rows-limit-1,d.frames,limit+1,left,top,ww,hh);
+  g.globalAlpha=1;
+ }
+ const point=(p,color,r)=>{
+  g.fillStyle=color;g.beginPath();g.arc(x(p.t*sec),y(p.f*hz),r,0,Math.PI*2);g.fill();
+ };
+ if(mode!=='spectrum'){
+  for(const p of peaks)point(p,mode==='pairs'?'#6ef4cfa8':mint,1.65);
+ }
+ const a=peaks[index];
+ if(mode==='pairs'&&a){
+  const active=Number(el('pair').value);
+  a.pairs.forEach((p,i)=>{
+   g.lineWidth=i===active?2.5:1;
+   g.strokeStyle=i===active?'#fff':'#ffdb67ab';
+   g.beginPath();g.moveTo(x(a.t*sec),y(a.f*hz));g.lineTo(x(p.t*sec),y(p.f*hz));g.stroke();
+   point(p,gold,i===active?5:3);
+  });
+  point(a,coral,6);
+ }
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+}
+function showPair(){
+ const a=peaks[index], p=a?.pairs[Number(el('pair').value)];
+ el('formula').textContent=a?'Ancla en '+fixed(a.t*sec)+' s · '+Math.round(a.f*hz)+' Hz · '+a.pairs.length+' pares':'Sin picos por encima del umbral.';
+ el('explain').textContent='La intensidad del espectrograma representa magnitud. Los máximos locales que superan el umbral forman la constelación.';
+ if(p){
+  el('formula').textContent+='  →  '+Math.round(p.f*hz)+' Hz · Δt = '+p.delta+(p.delta===1?' salto':' saltos')+' ('+(p.delta*sec*1000).toFixed(1)+' ms) · ('+[a.f,p.f,p.delta].join(', ')+') → '+p.h;
+  el('explain').textContent='El entero codifica dos índices de frecuencia y la separación entre picos. El instante del ancla se guarda aparte. '+(p.delta===0?'Aquí ambos picos están en la misma ventana.':'Al recortar la pista cambia el tiempo del ancla, pero el par puede conservar su separación.');
+ }
+ showHits();drawMap();
+}
+function showHits(){
+ const a=peaks[index], p=a?.pairs[Number(el('pair').value)], track=d.tracks[selected];
+ const hits=p?track.hits[p.h]:[];
+ const votes=hits.slice(0,4).map(t=>t+' − '+a.t+' = '+(t-a.t)).join(' · ');
+ el('hits').textContent=!p?'':('En '+track.name+', '+(hits.length?
+  'esta huella aporta '+hits.length+(hits.length===1?' voto':' votos')+' (pista − consulta, en saltos). '+votes+(hits.length>4?' …':''):
+  'esta huella no aporta votos.'));
+}
+function choose(i){
+ index=peaks.length?(i+peaks.length)%peaks.length:0;
+ const select=el('pair');select.replaceChildren();
+ (peaks[index]?.pairs||[]).forEach((p,j)=>select.add(new Option(j+1,j)));
+ select.disabled=!select.length;
+ mode='pairs';showPair();
+}
+el('map').onclick=e=>{
+ const box=el('map').getBoundingClientRect();
+ let best=Infinity, nearest=0;
+ peaks.forEach((p,i)=>{
+  const dist=Math.hypot(graph.x(p.t*sec)-e.clientX+box.left,graph.y(p.f*hz)-e.clientY+box.top);
+  if(dist<best){nearest=i;best=dist}
+ });
+ choose(nearest);
+};
+el('prev').onclick=()=>choose(index-1);el('next').onclick=()=>choose(index+1);
+el('pair').onchange=showPair;el('range').onchange=drawMap;
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;drawMap()});
+
+const end=Math.max(1,...d.tracks.map(c=>Math.ceil(c.dots.reduce((m,[q,t])=>Math.max(m,t),0)*sec)));
+function drawVotes(){
+ showHits();
+ const c=d.tracks[selected], best=c.hist[0]?.[0];
+ const s=axes('scatter',0,duration,end);
+ for(const highlight of [false,true]){
+  s.g.fillStyle=highlight?coral:'#6ef4cf65';
+  for(const [q,t,n] of c.dots){
+   if((t-q===best)!==highlight)continue;
+   const size=Math.min(3,1+Math.log2(n));
+   s.g.fillRect(s.x(q*sec)-size/2,s.y(t*sec)-size/2,size,size);
+  }
+ }
+ const h=axes('hist',-Math.ceil(duration),end,Math.max(4,c.score));
+ for(const [t,n] of [...c.hist].reverse()){
+  h.g.fillStyle=t===best?coral:mint;
+  h.g.fillRect(h.x(t*sec),h.y(n),t===best?3:1,Math.max(1,h.y(0)-h.y(n)));
+ }
+ const winner=Math.max(...d.tracks.map(t=>t.score));
+ const ties=c.hist.filter(([,n])=>n===c.score).length;
+ el('decision').textContent='Pista '+c.name+' · '+fmt(c.score)+' votos en el máximo. '+(c.score<5?'Queda bajo el umbral de la app.':c.score<winner?'Supera por sí sola el umbral de 5, pero pierde frente a la otra pista.':d.tracks.every(t=>t.score===winner)?'Empate entre pistas.':'Gana entre las dos pistas.');
+ el('vote').textContent=best===undefined?'Sin huellas comunes.':fmt(c.hist.reduce((sum,[,n])=>sum+n,0))+' coincidencias · '+best+' saltos × '+(sec*1000).toFixed(3)+' ms ≈ '+fixed(best*sec)+' s'+(ties>1?' · '+ties+' desfases empatados':'');
+ Array.from(el('candidates').children).forEach((b,i)=>b.setAttribute('aria-pressed',selected===i));
+}
+d.tracks.forEach((t,i)=>{
+ const b=document.createElement('button');b.textContent=(i?'Otra pista · ':'Origen · ')+t.name;
+ b.onclick=()=>{selected=i;drawVotes()};el('candidates').append(b);
+});
+let initial=peaks.findIndex(a=>a.t>d.frames*.35&&a.pairs.length&&a.pairs[0].delta>0&&a.pairs.at(-1).delta>=5);
+choose(Math.max(0,initial));drawVotes();
+window.addEventListener('resize',()=>{drawMap();drawVotes()});
+</script>
+</html>

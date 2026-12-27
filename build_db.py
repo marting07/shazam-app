@@ -23,6 +23,8 @@ music files if you prefer.
 
 import argparse
 import os
+import time
+from batch_runtime import suspended_cyclic_gc
 from fingerprint import FingerprintDB
 
 
@@ -44,6 +46,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def main():
+    with suspended_cyclic_gc():
+        _run()
+
+
+def _run():
     args = parse_args()
     base_dir = os.path.abspath(args.music_dir)
     out_path = os.path.abspath(args.output) if args.output else os.path.join(base_dir, "fingerprints.pkl")
@@ -61,15 +68,22 @@ def main():
         raise RuntimeError(f"No .wav files found under: {base_dir}")
 
     print(f"Found {len(wav_files)} WAV files in {base_dir}", flush=True)
-    for path in sorted(wav_files):
+    for completed, path in enumerate(sorted(wav_files), start=1):
         rel_path = os.path.relpath(path, base_dir)
         title = os.path.splitext(os.path.basename(path))[0]
         metadata = {"title": title, "filename": rel_path}
         print(f"Adding {rel_path} ...", flush=True)
+        started = time.monotonic()
         db.add_track(path, metadata)
+        print(
+            f"Tracks completed: {completed}/{len(wav_files)}; "
+            f"{rel_path}; elapsed={time.monotonic() - started:.2f}s",
+            flush=True,
+        )
 
     print(f"Saving fingerprint database to {out_path}", flush=True)
     db.save(out_path)
+    print(f"Database saved: {out_path}", flush=True)
 
 
 if __name__ == "__main__":

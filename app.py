@@ -24,8 +24,7 @@ a reference implementation for you to run locally.
 import os
 import argparse
 import threading
-import tempfile
-import uuid
+from io import BytesIO
 
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QPushButton, QLabel, QMessageBox
@@ -36,7 +35,19 @@ import numpy as np
 import sounddevice as sd
 from scipy.io.wavfile import write as wavwrite
 
-from fingerprint import FingerprintDB
+from fingerprint import FINGERPRINT_SAMPLE_RATE, FingerprintDB
+
+
+def capture_and_recognise(db: FingerprintDB) -> tuple[int | None, int]:
+    """Preserve the PCM16 query format without persisting microphone audio."""
+    recording = sd.rec(5 * FINGERPRINT_SAMPLE_RATE, samplerate=FINGERPRINT_SAMPLE_RATE,
+                       channels=1, dtype="float32")
+    sd.wait()
+    pcm = np.int16(np.clip(recording[:, 0], -1.0, 1.0) * 32767)
+    with BytesIO() as wav:
+        wavwrite(wav, FINGERPRINT_SAMPLE_RATE, pcm)
+        wav.seek(0)
+        return db.recognise(wav)
 
 
 class MainWindow(QWidget):
@@ -62,6 +73,7 @@ class MainWindow(QWidget):
 
         layout = QVBoxLayout()
         self.label = QLabel("Press 'Start Recording' to identify a song")
+        self.label.setTextFormat(Qt.TextFormat.PlainText)
         # Use AlignmentFlag in PyQt6
         self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.label)
@@ -80,29 +92,10 @@ class MainWindow(QWidget):
         # Disable button to prevent re‑entrancy
         self.button.setEnabled(False)
         self.label.setText("Recording... please make some noise!")
-        duration = 5  # seconds
-        sample_rate = 44100
-        channels = 1
 
         def record_and_identify():
             try:
-                # Record audio.  Blocking call runs in background thread.
-                recording = sd.rec(int(duration * sample_rate), samplerate=sample_rate,
-                                   channels=channels, dtype='float32')
-                sd.wait()  # Wait until recording is finished
-                # Write to a temporary WAV file
-                tmpdir = tempfile.gettempdir()
-                tmpfile = os.path.join(tmpdir, f"recording_{uuid.uuid4().hex}.wav")
-                # Convert float32 [-1,1] to 16‑bit PCM
-                audio_int16 = np.int16(recording[:, 0] * 32767)
-                wavwrite(tmpfile, sample_rate, audio_int16)
-                # Recognise the recording
-                track_id, score = self.db.recognise(tmpfile)
-                # Remove temp file
-                try:
-                    os.remove(tmpfile)
-                except OSError:
-                    pass
+                track_id, score = capture_and_recognise(self.db)
                 # Emit result via signal.  Use emit() to notify the GUI thread.
                 self.finished.emit(track_id, score)
             except Exception as e:
