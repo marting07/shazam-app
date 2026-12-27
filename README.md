@@ -2,6 +2,20 @@
 
 A simplified Shazam-style music recognizer built for learning and prototyping.
 
+Before contributing, review the [publication safeguards](SECURITY.md) and
+[licensing notes](docs/licencias.md). The project has no explicit license yet.
+
+[Guía en español y auditoría del motor](docs/auditoria.md) · [Figuras del artículo de Wang](https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2)
+
+After setup, generate an interactive, offline map of peaks, pairs and offset votes:
+
+```bash
+python explore_constellations.py music_db/song_a.wav music_db/song_b.wav
+```
+
+Open `data/results/constelaciones.html`. The first WAV supplies the query.
+Both files are indexed locally. Use `--output` to keep multiple examples.
+
 It fingerprints audio by:
 1. Computing spectrogram peak constellations
 2. Hashing peak pairs into compact tokens
@@ -18,10 +32,15 @@ It fingerprints audio by:
 
 ## Setup
 
+Use CPython 3.13 (tested). The pinned runtime dependencies require Python
+3.11 or later and compatible binary wheels. On Linux install PortAudio and
+the Qt runtime system libraries. FFmpeg is needed only for MP3 conversion.
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+python -m pip check
 ```
 
 ## Quick Start (Synthetic Demo)
@@ -32,6 +51,13 @@ python app.py
 ```
 
 Press **Start Recording**, play one of the indexed songs, and check the match result.
+The desktop app processes microphone input in memory. Batch evaluation still
+creates temporary query clips from the input dataset.
+
+This is an experimental recognizer. In a small test using three indexed tracks,
+all 20 queries with other track IDs exceeded the app's acceptance threshold.
+Treat matches for unknown recordings as unverified. See the [evaluation
+method and limitations](docs/auditoria.md).
 
 ## Test With Real Music (Public Dataset)
 
@@ -71,18 +97,161 @@ Run desktop app with that database:
 python app.py --db-path /absolute/path/to/fma_fingerprints.pkl
 ```
 
+Database saves write and flush a temporary file alongside the destination before
+atomically replacing it. A failed save leaves an existing database unchanged;
+atomic saving itself does not change the fingerprints. See the version 2
+migration below for the required hash-format rebuild.
+Allow free disk space for both the old database and its replacement. A forcibly
+killed process can leave a hidden `.fingerprints.pkl.*.tmp` file behind.
+
+## Regression Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+The save tests use temporary fixtures, not the downloaded datasets.
+Audio normalization tests cover PCM16/PCM32 mono and stereo inputs and query
+clip amplitude. The indexer, query loader, and evaluator share the same
+normalization: scale integer samples before averaging channels.
+Mono samples are unchanged by normalization. Indexes built with the old integer
+stereo normalization also need rebuilding to use corrected fingerprints.
+
+Indexing and both recognition paths use a fixed 44.1 kHz fingerprint sample
+rate. Other-rate WAVs are normalized to mono and resampled with a polyphase
+filter; 44.1 kHz audio bypasses resampling and remains unchanged. Evaluation
+clips keep their source rate on disk and are resampled by the recognition loader.
+Sample-rate tests cover cross-rate indexing and queries, duration preservation,
+and the unchanged 44.1 kHz path. Resampling leaves 44.1 kHz samples unchanged;
+old indexes containing tracks fingerprinted at other rates need rebuilding too.
+Resampling cannot recover high frequencies absent from a low-rate recording.
+
+## Version 2 Migration
+
+Frequency hashes now use 12 bits per frequency bin and 12 bits for the time
+delta (36-bit Python integers). The previous 10-bit frequency fields aliased
+bins separated by 1024, losing information from the default 4096-point FFT.
+Out-of-range bins and time-delta settings are rejected rather than truncated.
+
+All old indexes, including existing 44.1 kHz FMA and synthetic-demo databases,
+must be rebuilt from their WAV sources. The old tokens cannot be converted
+losslessly. Saved files have a small version/configuration header, validated
+before loading the large index. Unsupported formats or fingerprint settings
+produce an explicit rebuild error. The restricted pickle reader rejects global
+class/function references in both streams. Use plain data for metadata and
+load only trusted, locally generated indexes. This format has no authentication
+or memory limit. Evaluation requires relative WAV paths inside the dataset.
+
+Keep old indexes and rebuild to a new filename:
+
+```bash
+mkdir -p data/db data/results
+python build_db.py \
+  --music-dir data/subsets/fma_small_1000_wav \
+  --output data/db/fma_small_999_v2.pkl
+python evaluate_dataset.py \
+  --music-dir data/subsets/fma_small_1000_wav \
+  --db-path data/db/fma_small_999_v2.pkl --max-tracks 999 \
+  --failures-csv data/results/fma_small_999_v2_failures.csv
+python app.py --db-path data/db/fma_small_999_v2.pkl
+```
+
+For a long build followed by evaluation, use `bash scripts/rebuild_fma_v2.sh`.
+It uses unique output filenames, logs reproducible commands, records status in
+`data/results/`, and evaluates the saved index without rebuilding it a second
+time. `RUN_ID` and `MUSIC_DIR` can be overridden as environment variables.
+It enables strict coverage and writes both coverage and recognition-failure
+CSVs. Build logs report completed tracks and per-track time; evaluation reports
+completed-query counts every 25 queries and at the end.
+The batch build and evaluation commands temporarily suspend automatic cyclic
+garbage collection to avoid rescanning the large, cycle-free posting index.
+Reference-count cleanup remains active and the prior GC setting is restored
+on exit, including errors. This does not compact the index or guarantee it
+fits in memory, and it does not change the desktop app or the engine API's GC
+behavior. It is intended for these single-purpose batch runs, not long-lived
+services with arbitrary cyclic objects.
+Hash-format tests cover the full FFT bin range, packing boundaries, and
+incompatible database rejection. Re-run the benchmark before comparing new
+scores or accuracy with the old-format results.
+
 ## Evaluate Real-Dataset Recognition
 
-`evaluate_dataset.py` builds an in-memory DB, creates random short query clips per track, and reports top-1 accuracy:
+`evaluate_dataset.py` creates random short query clips per track and reports:
+- Top-1 accuracy (with rejection threshold)
+- Top-3 / Top-5 hit rate
+- Score distribution summaries
 
 ```bash
 python evaluate_dataset.py --music-dir /absolute/path/to/fma_wav --max-tracks 200 --clip-seconds 5 --min-score 5
 ```
 
+Faster repeat evaluations using a prebuilt DB:
+
+```bash
+python evaluate_dataset.py \
+  --music-dir /absolute/path/to/fma_wav \
+  --db-path /absolute/path/to/fma_fingerprints.pkl \
+  --max-tracks 500 \
+  --clip-seconds 5 \
+  --min-score 5
+```
+
+Export per-track failure diagnostics:
+
+```bash
+python evaluate_dataset.py \
+  --music-dir /absolute/path/to/fma_wav \
+  --db-path /absolute/path/to/fma_fingerprints.pkl \
+  --max-tracks 500 \
+  --failures-csv /absolute/path/to/failures.csv
+```
+
 Outputs:
+- indexed-track coverage, missing filenames/files, and planned query count
+- resolved tracks not selected by `--max-tracks` (intentional sampling)
 - `Tracks evaluated`
+- `Accuracy denominator` (evaluated queries, not the entire index)
 - `Top-1 accuracy`
+- `Top-3 hit rate`
+- `Top-5 hit rate`
 - `Rejected` (queries below confidence threshold)
+- score stats (`min`, `median`, `p90`, `max`)
+
+### Coverage And Missing Tracks
+
+Evaluation always reports how many indexed tracks resolve to existing files.
+By default, unresolved entries produce a warning and are excluded from the
+accuracy denominator; they are not counted as recognition failures. Deliberate
+`--max-tracks` sampling is reported separately from these exclusions.
+
+For a complete-index check with per-track diagnostics:
+
+```bash
+python evaluate_dataset.py \
+  --music-dir data/subsets/fma_small_1000_wav \
+  --db-path data/db/fma_small_999_v2.pkl --max-tracks 999 \
+  --strict-coverage \
+  --coverage-csv data/results/fma_small_999_v2_coverage.csv \
+  --failures-csv data/results/fma_small_999_v2_failures.csv
+```
+
+`--strict-coverage` checks every indexed track, including tracks outside an
+intentional query sample. Missing filename metadata or missing files cause a
+nonzero exit before any recognition queries; sampling a complete index is
+allowed. Coverage checks file existence, not whether audio will decode.
+
+The optional coverage CSV has one row per indexed track with `track_id`,
+`title`, `filename`, and `status`: `selected`, `not_selected`, `missing_filename`,
+or `missing_file`. These are planned selections, not proof that queries ran;
+the CSV is also written when strict coverage prevents evaluation. Recognition
+failures remain in the separate `--failures-csv` output. Use distinct regular
+`.csv` files without hard links or symlinks. The CI demo also supplies
+`--require-all-correct` to fail on any rejection or incorrect top-1 result.
+With no `--db-path`, coverage describes the newly built index; discovered WAVs
+not indexed because of `--max-tracks` are reported separately.
+
+These accuracy results still measure clean excerpts of indexed songs, not
+microphone accuracy or rejection of songs outside the index.
 
 ## Integration Assessment (Current Codebase)
 

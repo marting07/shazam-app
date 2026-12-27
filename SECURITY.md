@@ -1,0 +1,87 @@
+# Publicación segura de MiniShazam
+
+Este proyecto usa datos locales. Antes de publicar, revisa tanto los archivos como
+los mensajes de commit, nombres de ramas, capturas y datos de autor.
+
+## Configuración por clon
+
+Revisa primero [los hooks](.githooks/) y [el comprobador](scripts/check_publication.py).
+Usa Python 3.13 y [Gitleaks](https://github.com/gitleaks/gitleaks/releases)
+(probado con 8.30.1) en el PATH o en `.venv/bin/gitleaks`. El escáner es una
+herramienta de desarrollo local. No se distribuye con la app.
+
+```sh
+git config --get core.hooksPath
+git config --local core.hooksPath .githooks
+git config --get user.email
+```
+
+Si ya hay hooks configurados, integra las comprobaciones sin reemplazar los
+controles existentes. Para mantener privado tu correo usa la dirección
+[noreply de tu cuenta](https://docs.github.com/en/account-and-profile/reference/email-addresses-reference)
+en la configuración local de Git. Comprueba también los metadatos del autor y
+del committer antes de publicar. Cambiar la configuración solo afecta al futuro.
+
+## Archivos y controles
+
+- Se admite texto UTF-8 de hasta 512 KiB por archivo en las rutas de código,
+  documentación, pruebas y configuración enumeradas en el comprobador.
+  Para añadir un tipo nuevo, revisa la necesidad, los derechos y el contenido,
+  y actualiza la lista y las pruebas. La plantilla HTML sí es código fuente.
+- Los tres WAV sintéticos originales se aceptan solo con su contenido
+  conocido. Mantén FMA, grabaciones, bases, archivos comprimidos, informes
+  de ejecución, CSV, visualizaciones generadas y capturas dentro de `data/`.
+  Nunca publiques claves, archivos de entorno ni rutas personales.
+- El control de commit lee el índice completo de Git. El control de push
+  revisa los commits salientes y sus mensajes, incluidas versiones intermedias.
+  También bloquea envíos directos a `main` y referencias distintas de ramas.
+  Las ramas de revisión de un repositorio público también son públicas.
+- Los hooks son locales, se pueden omitir y requieren activación en cada clon.
+  No sustituyen las reglas de GitHub ni garantizan detectar toda información
+  sensible. No compartas archivos pickle ni cargues índices de terceros.
+
+## Revisión antes de enviar
+
+1. Trabaja en una rama de revisión. Prepara solo rutas específicas con
+   `git add -- ruta`. Revisa `git diff --cached --name-status`,
+   `git diff --cached` y `git diff --cached --check`.
+2. Ejecuta `python3 scripts/check_publication.py staged` y
+   `python3 -m unittest discover -s tests` con el entorno activo.
+   Verifica que el proyecto incluye los módulos nuevos de los que depende.
+3. Antes del push, actualiza las referencias remotas y revisa
+   `git log --format=fuller origin/main..HEAD` y
+   `git diff --stat origin/main...HEAD`. Confirma el destino y solicita
+   revisión por pull request solo después de aprobar lo que se hará público.
+4. Si aparece un secreto, detén la publicación. Si estuvo expuesto, revócalo
+   o rótalo y avisa al responsable por un canal privado. No pegues valores
+   en issues, logs o capturas. Retirar un archivo en el siguiente commit
+   conserva las versiones ya publicadas en el historial.
+
+## Configuración remota y CI
+
+La rama principal requiere PR también para el administrador, con cero
+aprobaciones obligatorias y sin borrado ni push forzado. Dependabot tiene
+activas las alertas y actualizaciones de seguridad. Actions requiere acciones
+de GitHub fijadas por SHA completo y aprobación para ejecutar flujos de forks
+externos. El token predeterminado es de lectura sin aprobación de PR.
+
+El [flujo de CI](.github/workflows/ci.yml) se ejecuta en PR hacia main y en envíos a main.
+Usa un runner efímero con permisos de lectura, sin credenciales persistentes ni
+subida de artefactos. Verifica la instantánea, audita dependencias, ejecuta pruebas
+y genera una base temporal solo con la demo sintética. Revisa el contenido del PR
+antes de autorizar flujos externos. El código del PR puede modificar el propio
+comprobador. Para fusionar se exige una rama actualizada y el resultado
+correcto de `verify` emitido por GitHub Actions.
+
+## Dependencias y datos
+
+- El listado incluye las ocho dependencias de ejecución directas y transitivas.
+  Para cada actualización revisa la versión y los hashes SHA-256 de las ruedas no
+  retiradas en PyPI. Verifica en un entorno nuevo con los comandos del README
+  y ejecuta `pip-audit --strict --disable-pip --no-deps -r requirements.txt`
+  desde un entorno de herramientas separado. Revisa los [avisos](docs/licencias.md).
+- El micrófono se procesa en memoria. El evaluador de archivos escribe recortes
+  temporales. Ejecuta el análisis con datos locales de confianza.
+- La lectura restringida de v2 bloquea referencias globales de Python, pero
+  persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
+  bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
