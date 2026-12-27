@@ -65,13 +65,13 @@ activas las alertas y actualizaciones de seguridad. Actions requiere acciones
 de GitHub fijadas por SHA completo y aprobación para ejecutar flujos de forks
 externos. El token predeterminado es de lectura sin aprobación de PR.
 
-El [flujo de CI](.github/workflows/ci.yml) se ejecutará al publicar su definición.
+El [flujo de CI](.github/workflows/ci.yml) se ejecuta en PR hacia main y en envíos a main.
 Usa un runner efímero con permisos de lectura, sin credenciales persistentes ni
 subida de artefactos. Verifica la instantánea, audita dependencias, ejecuta pruebas
 y genera una base temporal solo con la demo sintética. Revisa el contenido del PR
 antes de autorizar flujos externos. El código del PR puede modificar el propio
-comprobador. Espera una primera ejecución correcta en GitHub antes de exigir
-el resultado de CI como condición de fusión.
+comprobador. Para fusionar se exige una rama actualizada y el resultado
+correcto de `verify` emitido por GitHub Actions.
 
 ## Dependencias y datos
 

@@ -4,43 +4,132 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Constelaciones sonoras · MiniShazam</title>
 <style>
-:root{--paper:#f7f5ee;--ink:#102b30;--sea:#007960;--rule:#c4d0c7;--orange:#ff8256}
+:root{
+ --navy:#080f21;--ink:#101d34;--muted:#4c5d78;--rule:#cbd7ee;
+ --blue:#204edf;--action:#305ee5;--ice:#9abaff;--paper:#f3f6fc;
+ scroll-behavior:smooth;scroll-padding-top:90px;
+}
 *{box-sizing:border-box}
-body{background:var(--paper);color:var(--ink);margin:0;font:16px/1.45 "Avenir Next","Helvetica Neue",sans-serif}
-main{width:min(1140px,92%);margin:auto;padding:24px 0 50px}
-aside,header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
-header,footer{border-block:1px solid var(--ink);padding:12px 0}
-header,b,small,output,footer,.tag{font:600 12px/1.5 "SFMono-Regular",Menlo,monospace;letter-spacing:.035em}
-header,.tag{text-transform:uppercase;letter-spacing:.12em}
-a,.tag{color:var(--sea)}
-h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.045em;line-height:1.07}
-h1{font-size:clamp(39px,6vw,78px);margin:25px 0 10px}
-h2{font-size:clamp(28px,3vw,43px);margin:8px 0 14px}
-p{margin:0 0 14px;max-width:78ch}
-section{border-top:1px solid var(--rule);margin-top:24px;padding-top:19px}
-nav{gap:5px;justify-content:flex-start}
-button,select{font:inherit;font-size:14px;border:1px solid #9cb1a7;background:transparent;color:inherit;padding:7px 12px;border-radius:5px;cursor:pointer}
-button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
-button:hover,select:hover{border-color:var(--sea)}
-canvas{display:block;width:100%;background:var(--ink);border-radius:5px;height:260px}
-#map{height:clamp(265px,31vw,380px);cursor:crosshair;margin:13px 0 10px}
-aside{justify-content:flex-start;gap:18px;font-size:14px}
-i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#139d82;margin-right:6px}
-i.anchor{background:var(--orange)}i.target{background:#e5b129}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
-figure{margin:0;min-width:0}
-figcaption{margin:6px 0;font-weight:600}
-.panel{padding:16px 20px;background:#e2ece4;border-left:3px solid var(--sea);margin:15px 0}
-output{display:block;font-size:15px;line-height:1.8;overflow-wrap:anywhere}
-#decision{font-size:18px;margin:0 0 10px}
-footer{margin-top:30px}
-@media(max-width:700px){.grid{grid-template-columns:1fr}main{width:94%}header,footer{font-size:10px}button,select{padding:8px}section{margin-top:15px}.panel{padding:10px}aside{gap:10px}output{font-size:13px}}
+body{margin:0;color:var(--ink);font:17px/1.57 "Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{width:min(85%,1280px);margin:auto}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--ice)}
+header,footer,.hero{background:var(--navy);color:#f7faff}
+header{position:sticky;top:0;z-index:3}
+.bar,.brand,.actions,nav,.row,aside,footer .wrap{display:flex;align-items:center}
+.bar,.row,footer .wrap{justify-content:space-between}
+.bar{height:90px;border-bottom:1px solid #ffffff29}
+.brand{gap:14px;font-size:23px;letter-spacing:-.05em;font-weight:600}
+.brand svg{width:41px;color:#a7c5ff}
+.brand span{border-bottom:2px solid var(--ice)}
+.bar nav{gap:34px;font-size:15px;font-weight:500;color:#e3e9f5}
+.outline{padding:10px 17px;border-radius:9px;border:1px solid #8495b7;color:white;font-size:14px;font-weight:600}
+.arrow{margin-left:10px;font-size:1.15em;line-height:1}
+#menu{display:none}
+.hero{overflow:hidden;background:radial-gradient(ellipse 38% 68% at 72% 49%,#102453 0%,#080f21 90%)}
+.hero .wrap{display:grid;grid-template-columns:52% 48%;align-items:center;min-height:clamp(510px,43vw,670px)}
+.copy{padding:60px 0;position:relative;z-index:1}
+.tag{display:flex;align-items:center;gap:13px;color:var(--blue);font-weight:700;font-size:12px;letter-spacing:.135em;text-transform:uppercase}
+.tag:before{content:"";width:32px;height:2px;background:currentColor}
+.hero .tag{color:#aac6ff}
+h1,h2{font-weight:500;letter-spacing:-.052em;line-height:1.07}
+h1{font-size:clamp(50px,5.4vw,82px);margin:26px 0}
+em{display:block;color:#91b4ff;font:italic 1.045em/1.065 Georgia,"Times New Roman",serif;letter-spacing:-.048em}
+p{margin:0 0 20px;max-width:75ch;color:var(--muted)}
+#intro{color:#c1cce0;font-size:clamp(17px,1.36vw,20px);max-width:48ch;letter-spacing:-.012em;overflow-wrap:anywhere}
+.actions{gap:30px;margin:32px 0 30px;font-size:16px;font-weight:500}
+.primary{background:var(--action);color:white;padding:15px 22px;font-weight:600;border-radius:9px}
+.primary:hover,button[aria-pressed=true]:hover{background:#234bc6;color:white}
+.actions a+a .arrow{color:var(--ice)}
+#stats{color:#b5c3de;font-size:14px}
+#orbit{display:block;width:112%;margin-left:-6%;aspect-ratio:620/536;height:auto;animation:arrive .7s ease-out}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}}
+section{padding:clamp(52px,5.2vw,86px) 0}
+#alignment{background:linear-gradient(115deg,#f6f9ff,#edf2fc);border-top:1px solid #dde6f8}
+h2{font-size:clamp(36px,3.9vw,64px);margin:16px 0 32px}
+.row,nav,aside,footer .wrap{gap:10px;flex-wrap:wrap}
+button,select{font:500 15px/1.4 "Helvetica Neue",Arial,sans-serif;border:1px solid #b5c6e6;color:var(--ink);padding:10px 16px;background:white;border-radius:9px;cursor:pointer;max-width:100%;overflow-wrap:anywhere}
+button[aria-pressed=true]{background:var(--action);color:white;border-color:var(--action)}
+button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
+:focus-visible{outline:3px solid #fcac4e;outline-offset:3px}
+label{color:var(--muted);font-size:15px}
+label select{margin-left:6px}
+figure{min-width:0;margin:0}
+figcaption{font-weight:500;font-size:19px;margin:14px 0;letter-spacing:-.03em}
+figure canvas,#map{display:block;width:100%;height:290px;background:radial-gradient(ellipse at 44% 40%,#152d60,#0e1d3d 82%);border-radius:18px}
+#map{height:clamp(310px,30vw,425px);cursor:crosshair;margin:20px 0 12px}
+aside{font-size:14px;gap:24px;color:var(--muted);margin:14px 0 25px}
+i{display:inline-block;width:10px;height:10px;border-radius:50%;background:#5489fa;margin-right:7px}
+i.anchor{background:#ff8256}i.target{background:#e9b342}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.panel{border-block:1px solid var(--rule);padding:21px 0;margin:22px 0;overflow-wrap:anywhere}
+.panel strong,#decision{font-weight:500;letter-spacing:-.03em;font-size:22px;color:var(--blue)}
+output{display:block;font:14px/1.75 Menlo,monospace;color:#233f79;overflow-wrap:anywhere;margin:12px 0 6px}
+#hits{color:var(--muted);font-size:16px}
+#decision{margin:0}
+footer .wrap{padding:36px 0;color:#c1cce0;font-size:14px}
+footer a{color:var(--ice)}
+@media(max-width:970px){
+ .wrap{width:90%}.bar nav{gap:18px}.actions{gap:18px;font-size:15px}
+ .hero .wrap{min-height:460px}.copy{padding:44px 0}h1{font-size:5.6vw}
+ .primary{padding:14px}#stats{font-size:13px}
+}
+@media(max-width:760px){
+ :root{scroll-padding-top:72px}
+ .wrap{width:88%}.bar{height:72px}.brand{font-size:20px;gap:10px}.brand svg{width:32px}
+ #menu{display:block;color:white;padding:10px;background:none;border:0;margin-right:-10px}
+ #menu svg{display:block;width:24px;height:24px}
+ .bar nav{display:none;position:absolute;inset:72px 0 auto;background:var(--navy);padding:16px 6% 28px;box-shadow:0 18px 22px #080f2120}
+ #menu[aria-expanded=true]+nav{display:flex;flex-direction:column;align-items:stretch;gap:0}
+ .bar nav a{padding:12px 0}.bar .outline{border:0}
+ .hero .wrap,.grid{grid-template-columns:100%}
+ .hero{background:radial-gradient(ellipse 57% 38% at 54% 74%,#102453,#080f21)}
+ .copy{padding:40px 0 0}.tag{font-size:10.5px;gap:10px}.tag:before{width:24px}
+ h1{font-size:clamp(33px,10vw,56px);margin:20px 0}
+ #intro{font-size:16px}.actions{gap:16px;flex-wrap:wrap;font-size:14px;margin:24px 0 19px}
+ #stats{font-size:12px}.arrow{margin-left:5px}
+ #orbit{width:100%;max-width:445px;margin:2px auto 14px}
+ h2{margin-bottom:24px}section{padding:46px 0}
+ .row nav[aria-label]{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ button,select{font-size:14px;padding:10px 12px}
+ .row{gap:16px}aside{gap:14px}#map,figure canvas{border-radius:12px}
+ .grid{gap:4px}output{font-size:13px}.panel strong,#decision{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}#orbit{animation:none}}
 </style>
+<header>
+ <div class="wrap bar">
+  <a class="brand" href="https://martinruiz.me/" aria-label="Martín Ruiz, portafolio">
+   <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <circle cx="22" cy="22" r="14.2"/><ellipse cx="22" cy="22" rx="22" ry="6.3" transform="rotate(-35 22 22)"/>
+    <circle cx="37" cy="9" r="2.4" fill="currentColor"/>
+   </svg><span>Martín Ruiz</span>
+  </a>
+  <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menú"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
+  <nav id="links" aria-label="Secciones">
+   <a href="#spectrum">Constelación</a><a href="#alignment">Alineación</a>
+   <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo de Wang <span class="arrow">↗</span></a>
+   <a class="outline" href="https://github.com/marting07/shazam-app">GitHub <span class="arrow">↗</span></a>
+  </nav>
+ </div>
+</header>
 <main>
-<header><span>MiniShazam &nbsp; / &nbsp; Laboratorio de audio</span><a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Wang · ISMIR 2003 ↗</a></header>
-<h1>Constelaciones sonoras</h1>
-<p id="intro"></p>
-<section>
+<div class="hero">
+ <div class="wrap">
+  <div class="copy">
+   <div class="tag">MiniShazam · Laboratorio de audio</div>
+   <h1>Constelaciones <em>sonoras.</em></h1>
+   <p id="intro"></p>
+   <div class="actions">
+    <a class="primary" href="#spectrum">Explorar picos <span class="arrow">↓</span></a>
+    <a href="#alignment">Comparar pistas <span class="arrow">↘</span></a>
+   </div>
+   <div id="stats"></div>
+  </div>
+  <canvas id="orbit" width="620" height="536" aria-hidden="true"></canvas>
+ </div>
+</div>
+<section id="spectrum"><div class="wrap">
 <div class="tag">01 &nbsp; / &nbsp; Figura 1 · Tiempo y frecuencia</div>
 <h2>Del espectro a la huella</h2>
 <div class="row">
@@ -53,7 +142,7 @@ footer{margin-top:30px}
 <label>Rango <select id="range"><option value="auto">Ajustar a picos</option><option value="full">Espectro completo</option></select></label>
 </div>
 <canvas id="map" aria-label="Picos espectrales por tiempo y frecuencia. Selecciona un ancla con el puntero o los botones inferiores."></canvas>
-<aside><span><i></i>Pico</span><span><i class="anchor"></i>Ancla</span><span><i class="target"></i>Destino</span><small id="stats"></small></aside>
+<aside><span><i></i>Pico</span><span><i class="anchor"></i>Ancla</span><span><i class="target"></i>Destino</span></aside>
 <div class="panel">
 <div class="row">
 <strong>Elige un pico en el gráfico para ver sus pares</strong>
@@ -63,8 +152,8 @@ footer{margin-top:30px}
 <div id="hits"></div>
 </div>
 <p id="explain"></p>
-</section>
-<section>
+</div></section>
+<section id="alignment"><div class="wrap">
 <div class="tag">02 &nbsp; / &nbsp; Figuras 2 y 3 · Alineación</div>
 <h2>¿En qué segundo empieza el fragmento?</h2>
 <p>Compara los dos candidatos. Cada punto indica que una huella apareció en la consulta y en la pista. Una diagonal ascendente reúne coincidencias que proponen el mismo inicio.</p>
@@ -75,16 +164,23 @@ footer{margin-top:30px}
 </div>
 <div class="panel"><p id="decision"></p><output id="vote"></output></div>
 <p>La puntuación es la altura del máximo. Cada candidato tiene su propia escala vertical de votos. Si varias barras caen en el mismo píxel se ve la más alta. En naranja se destaca un desfase máximo, incluso si hay empate.</p>
-</section>
-<footer><span id="settings"></span><a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=5">Criterio estadístico del artículo ↗</a></footer>
+</div></section>
 </main>
+<footer><div class="wrap"><span id="settings"></span><a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=5">Criterio estadístico del artículo ↗</a></div></footer>
 <script type="application/json" id="trace">__TRACE__</script>
 <script>
 'use strict';
 const d=JSON.parse(document.getElementById('trace').textContent);
 const el=id=>document.getElementById(id), sec=d.hop/d.sr, hz=d.sr/d.window;
+const menu=el('menu');
+function closeMenu(){menu.setAttribute('aria-expanded','false')}
+menu.onclick=()=>menu.setAttribute('aria-expanded',menu.getAttribute('aria-expanded')!=='true');
+el('links').onclick=closeMenu;
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&menu.getAttribute('aria-expanded')==='true'){closeMenu();menu.focus()}
+});
 const fmt=n=>n.toLocaleString('es-MX'), fixed=n=>n.toFixed(3);
-const mint='#6ef4cf', gold='#ffdb67', coral='#ff8256';
+const blue='#8ebaff', gold='#ffdb67', coral='#ff8256';
 const groups=new Map(d.peaks.map(([t,f])=>[[t,f].join(),[]]));
 // Arithmetic division preserves all 36 bits. JS bitwise operators truncate to 32.
 const T=2**d.deltaBits,F=2**d.frequencyBits;
@@ -97,16 +193,85 @@ let mode='pairs', index=0, selected=0, graph;
 const maxBin=peaks.reduce((m,p)=>Math.max(m,p.f),0);
 const ceiling=Math.min(d.rows-1,Math.max(100,Math.ceil(maxBin*1.04)));
 const source=d.tracks[0], duration=d.seconds;
-el('intro').textContent='Explora una consulta de aproximadamente '+duration.toFixed(1)+' s de la pista '+source.name+'. Los puntos, pares y votos vienen del motor de este repositorio. El ejemplo compara dos archivos locales.';
+el('intro').textContent='Descubre cómo se identifica una canción a partir de '+duration.toLocaleString('es-MX',{maximumFractionDigits:2})+' segundos de la pista '+source.name+'. Sigue sus picos de frecuencia hasta encontrar dónde empieza el fragmento.';
 el('stats').textContent=fmt(peaks.length)+' picos · '+fmt(d.hashes.length)+' pares · '+fmt(d.hashes.filter(([h])=>h%T===0).length)+' simultáneos';
 el('settings').textContent=fmt(d.sr)+' Hz · Ventana '+d.window+' · Salto '+d.hop+' · Umbral > '+d.threshold+' dB';
+
+// Decorative projection. The actual time-frequency coordinates appear in the plots below.
+function drawOrbit(){
+ const canvas=el('orbit'), tau=2*Math.PI;
+ const scale=Math.min(2,canvas.clientWidth*(window.devicePixelRatio||1)/620);
+ canvas.width=Math.round(620*scale);canvas.height=Math.round(536*scale);
+ const g=canvas.getContext('2d');
+ g.scale(scale,scale);g.translate(310,268);
+ function dot(x,y,r,colour){
+  g.fillStyle=colour;g.beginPath();g.arc(x,y,r,0,tau);g.fill();
+ }
+ function orbit(rx,ry,angle,front){
+  g.save();g.rotate(angle);
+  g.strokeStyle=front?'#9abaefab':'#688eea78';g.lineWidth=.85;
+  g.beginPath();g.ellipse(0,0,rx,ry,0,front?0:Math.PI,front?Math.PI:tau);g.stroke();
+  g.restore();
+ }
+ for(let i=0;i<peaks.length;i+=Math.max(1,Math.floor(peaks.length/1800))){
+  const p=peaks[i], angle=p.t*tau/d.frames;
+  const radius=216+68*p.f/Math.max(1,maxBin);
+  dot(radius*Math.cos(angle),radius*.88*Math.sin(angle),.8,'#659fff59');
+ }
+ g.setLineDash([3,6]);orbit(229,217,.55,true);orbit(229,217,.55,false);g.setLineDash([]);
+ orbit(298,97,-.44,false);
+ orbit(233,110,1.08,false);
+ // Project a bent torus and paint mesh faces from back to front.
+ function project(u,v){
+  const radius=154+10*Math.cos(3*u+.3);
+  const tube=66+19*Math.sin(2*u+.3);
+  const x=(radius+tube*Math.cos(v))*Math.cos(u);
+  const y=(radius+tube*Math.cos(v))*Math.sin(u);
+  const z=tube*Math.sin(v)+45*Math.sin(2*u+1.15);
+  const h=y*.75-z*.66, depth=y*.66+z*.75;
+  return [x*.82+h*.57,h*.82-x*.57,depth];
+ }
+ const rings=canvas.clientWidth<440?94:156, slices=44, mesh=[];
+ for(let i=0;i<=rings;i++){
+  mesh.push(Array.from({length:slices+1},(_,j)=>project(i*tau/rings,j*tau/slices)));
+ }
+ const faces=[];
+ for(let i=0;i<rings;i++)for(let j=0;j<slices;j++){
+  const a=mesh[i][j],b=mesh[i+1][j],c=mesh[i+1][j+1],e=mesh[i][j+1];
+  const light=Math.max(0,Math.min(1,.42+.35*Math.sin(j*tau/slices)+.19*Math.cos(i*tau/rings)+a[2]/650));
+  faces.push({a,b,c,e,depth:(a[2]+c[2])/2,light});
+ }
+ faces.sort((a,b)=>a.depth-b.depth);
+ for(const {a,b,c,e,light} of faces){
+  g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.lineTo(c[0],c[1]);g.lineTo(e[0],e[1]);g.closePath();
+  g.fillStyle='hsl(224 82% '+(11+light*28)+'%)';g.fill();
+  g.lineWidth=.68;g.strokeStyle='rgba(101,159,255,'+(.1+light*.58)+')';g.stroke();
+ }
+ orbit(298,97,-.44,true);
+ g.setLineDash([3,6]);orbit(233,110,1.08,true);g.setLineDash([]);
+ function star(x,y){
+  const halo=g.createRadialGradient(x,y,0,x,y,15);
+  halo.addColorStop(0,'#d2e7ff');halo.addColorStop(.22,'#558affbb');halo.addColorStop(1,'#225bff00');
+  dot(x,y,15,halo);dot(x,y,2.6,'#f7fbff');
+ }
+ for(const [rx,ry,tilt,t] of [[298,97,-.44,2.94],[298,97,-.44,.56],[233,110,1.08,2.19],[233,110,1.08,.38]]){
+  g.save();g.rotate(tilt);star(rx*Math.cos(t),ry*Math.sin(t));g.restore();
+ }
+ star(95,-204);star(-126,213);
+}
+drawOrbit();
+let resizeTimer;
+new ResizeObserver(()=>{
+ clearTimeout(resizeTimer);
+ resizeTimer=setTimeout(drawOrbit,100);
+}).observe(el('orbit'));
 const heat=document.createElement('canvas'), bytes=atob(d.pixels);
 heat.width=d.frames;heat.height=d.rows;
 const ctx=heat.getContext('2d'), img=ctx.createImageData(d.frames,d.rows);
 for(let i=0;i<bytes.length;i++){
  const v=bytes.charCodeAt(i)/255;
  const j=4*((d.rows-1-Math.floor(i/d.frames))*d.frames+i%d.frames);
- img.data.set([11+240*v*v,32+205*v,42+130*Math.sin(v*2.7),255],j);
+ img.data.set([8+238*v*v,19+213*v,43+212*Math.sin(v*1.7),255],j);
 }
 ctx.putImageData(img,0,0);
 
@@ -116,7 +281,7 @@ function axes(id,x0,x1,y1,unit=''){
  const g=c.getContext('2d');g.scale(ratio,ratio);
  const left=unit?55:46, top=17, ww=w-left-22, hh=h-top-31;
  const x=v=>left+(v-x0)*ww/(x1-x0), y=v=>top+hh-v*hh/y1;
- g.font='11px Menlo,monospace';g.fillStyle='#daf1e7';g.strokeStyle='#335258';
+ g.font='11px Menlo,monospace';g.fillStyle='#d3dff5';g.strokeStyle='#314a78';
  g.textAlign='right';
  for(let i=0;i<=4;i++){
   const val=Math.round(y1*i/4);
@@ -145,7 +310,7 @@ function drawMap(){
   g.fillStyle=color;g.beginPath();g.arc(x(p.t*sec),y(p.f*hz),r,0,Math.PI*2);g.fill();
  };
  if(mode!=='spectrum'){
-  for(const p of peaks)point(p,mode==='pairs'?'#6ef4cfa8':mint,1.65);
+  for(const p of peaks)point(p,mode==='pairs'?'#83afffd9':blue,1.65);
  }
  const a=peaks[index];
  if(mode==='pairs'&&a){
@@ -204,7 +369,7 @@ function drawVotes(){
  const c=d.tracks[selected], best=c.hist[0]?.[0];
  const s=axes('scatter',0,duration,end);
  for(const highlight of [false,true]){
-  s.g.fillStyle=highlight?coral:'#6ef4cf65';
+  s.g.fillStyle=highlight?coral:'#81b2ff72';
   for(const [q,t,n] of c.dots){
    if((t-q===best)!==highlight)continue;
    const size=Math.min(3,1+Math.log2(n));
@@ -213,7 +378,7 @@ function drawVotes(){
  }
  const h=axes('hist',-Math.ceil(duration),end,Math.max(4,c.score));
  for(const [t,n] of [...c.hist].reverse()){
-  h.g.fillStyle=t===best?coral:mint;
+  h.g.fillStyle=t===best?coral:blue;
   h.g.fillRect(h.x(t*sec),h.y(n),t===best?3:1,Math.max(1,h.y(0)-h.y(n)));
  }
  const winner=Math.max(...d.tracks.map(t=>t.score));

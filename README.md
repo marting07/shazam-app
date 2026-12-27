@@ -244,7 +244,9 @@ The optional coverage CSV has one row per indexed track with `track_id`,
 `title`, `filename`, and `status`: `selected`, `not_selected`, `missing_filename`,
 or `missing_file`. These are planned selections, not proof that queries ran;
 the CSV is also written when strict coverage prevents evaluation. Recognition
-failures remain in the separate `--failures-csv` output. The paths must differ.
+failures remain in the separate `--failures-csv` output. Use distinct regular
+`.csv` files without hard links or symlinks. The CI demo also supplies
+`--require-all-correct` to fail on any rejection or incorrect top-1 result.
 With no `--db-path`, coverage describes the newly built index; discovered WAVs
 not indexed because of `--max-tracks` are reported separately.
 

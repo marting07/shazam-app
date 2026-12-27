@@ -170,6 +170,35 @@ class EvaluationCoverageTests(unittest.TestCase):
                 parse_args()
         self.assertEqual(error.exception.code, 2)
 
+    def test_diagnostics_preserve_inputs_and_link_targets(self):
+        db = self.root / "index.pkl"
+        self.db.save(db)
+        original = db.read_bytes()
+        link = self.root / "link.csv"
+        link.symlink_to(db)
+        alias = self.root / "alias.csv"
+        alias.hardlink_to(db)
+        for option in ("--coverage-csv", "--failures-csv"):
+            for output in (db, link, alias, self.root / "nested/present.wav"):
+                argv = ["evaluate_dataset.py", "--music-dir", str(self.root),
+                        "--db-path", str(db), option, str(output)]
+                with self.subTest(option=option, output=output), patch("sys.argv", argv):
+                    with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                        parse_args()
+                self.assertEqual(db.read_bytes(), original)
+
+    def test_ci_rejects_wrong_and_rejected_queries(self):
+        db = self.root / "index.pkl"
+        self.db.save(db)
+        argv = ["evaluate_dataset.py", "--music-dir", str(self.root),
+                "--db-path", str(db), "--require-all-correct"]
+        for candidates in ([], [(0, 1)], [(1, 100)]):
+            with patch("sys.argv", argv), contextlib.redirect_stdout(io.StringIO()):
+                with patch("evaluate_dataset.make_query_clip", return_value=str(self.root / "query.wav")), \
+                        patch.object(FingerprintDB, "recognise_topk", return_value=candidates):
+                    with self.assertRaisesRegex(SystemExit, "0/1 correct"):
+                        main()
+
 
 if __name__ == "__main__":
     unittest.main()

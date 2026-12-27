@@ -76,12 +76,26 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Fail before queries if any indexed track lacks a filename or an existing audio file.",
     )
+    parser.add_argument("--require-all-correct", action="store_true",
+                        help="Exit unsuccessfully if any evaluated query is rejected or misidentified.")
     args = parser.parse_args()
     if args.max_tracks <= 0:
         parser.error("--max-tracks must be positive.")
-    if (args.coverage_csv and args.failures_csv
-            and os.path.abspath(args.coverage_csv) == os.path.abspath(args.failures_csv)):
-        parser.error("--coverage-csv and --failures-csv must use different output paths.")
+    outputs = set()
+    for name in (args.coverage_csv, args.failures_csv):
+        if not name:
+            continue
+        path = Path(name)
+        if path.suffix.lower() != ".csv" or path.is_symlink():
+            parser.error("Diagnostic outputs must be .csv files, not symbolic links.")
+        if path.exists() and (not path.is_file() or path.stat().st_nlink > 1):
+            parser.error("Refusing to overwrite a shared or non-regular output file.")
+        resolved = path.resolve()
+        if args.db_path and resolved == Path(args.db_path).resolve():
+            parser.error("Diagnostic output cannot overwrite the input database.")
+        if resolved in outputs:
+            parser.error("--coverage-csv and --failures-csv must use different output paths.")
+        outputs.add(resolved)
     return args
 
 
@@ -369,6 +383,8 @@ def _run() -> None:
     if args.failures_csv:
         write_failures_csv(args.failures_csv, failure_rows)
         print(f"Failure details written to: {os.path.abspath(args.failures_csv)}")
+    if args.require_all_correct and correct_top1 != attempts:
+        raise SystemExit(f"Recognition check failed: {correct_top1}/{attempts} correct.")
 
 
 if __name__ == "__main__":
