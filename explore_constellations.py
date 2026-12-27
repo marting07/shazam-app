@@ -8,8 +8,10 @@ from pathlib import Path
 import random
 
 import numpy as np
-from scipy.signal import stft
+from scipy.fft import fft
+from scipy.signal import stft, windows
 
+import educational_dsp as edu
 import fingerprint as fp
 from evaluate_dataset import make_query_clip
 
@@ -29,15 +31,10 @@ def trace_candidate(db, hashes, track_id):
     }
 
 
-def analyse(query, references):
-    db = fp.FingerprintDB()
-    tracks = []
-    for path in references:
-        track_id = db.add_track(str(path))
-        tracks.append({"id": track_id, "name": path.stem})
+def recognition(db, names, peaks):
+    """Hold the reference index and pairing policy constant across both queries."""
+    tracks = [{"id": i, "name": name} for i, name in names.items()]
 
-    sr, audio = db._load_audio_mono_float32(str(query))
-    peaks = fp._compute_constellation_map(audio, sr)
     hashes = fp._generate_hashes(peaks)
     scores = db._score_tracks(hashes)
     for track in tracks:
@@ -51,16 +48,101 @@ def analyse(query, references):
         if track["score"] != max((n for _, n in track["hist"]), default=0):
             raise RuntimeError("Offset histogram disagrees with the engine")
 
-    # The display uses quantized magnitudes. Peaks and pairs above use full precision.
+    return {"tracks": tracks, "peaks": peaks.tolist(), "hashes": hashes}
+
+
+def heatmap(db_scale):
+    # Only the rendered image is quantized. Comparisons use the original spectra.
+    pixels = np.clip((db_scale + 85) * 3, 0, 255).astype(np.uint8)
+    return base64.b64encode(pixels.tobytes()).decode("ascii")
+
+
+def compare_series(manual, reference):
+    manual = np.asarray(manual)
+    error = np.abs(manual - reference)
+    return {
+        "manual": np.abs(manual).tolist(), "reference": np.abs(reference).tolist(),
+        "error": error.tolist(), "max": float(error.max()),
+    }
+
+
+def transform_lessons(audio, window):
+    # Both transforms see the same unwindowed samples around the largest excursion.
+    length = 128
+    start = min(max(int(np.argmax(np.abs(audio))) - length // 2, 0), len(audio) - length)
+    excerpt = audio[start:start + length].tolist()
+    reference = fft(excerpt)
+    trace = {}
+    direct, fast = edu.dft(excerpt), edu.fft(excerpt, trace=trace)
+    # Rank by energy in the real signal, including both conjugate bins.
+    components = sorted(edu.real_components(direct),
+                        key=lambda term: term[1] * abs(direct[term[0]]), reverse=True)
+    return {
+        "start": start, "length": length,
+        "samples": excerpt, "components": components,
+        "order": trace["order"],
+        "stages": [[[z.real, z.imag] for z in row] for row in trace["stages"]],
+        "dft": compare_series(direct, reference),
+        "fft": compare_series(fast, reference),
+        "fftVsDft": float(np.max(np.abs(np.subtract(fast, direct)))),
+        "hann": compare_series(edu.hann(window), windows.hann(window, sym=False)),
+    }
+
+
+def peak_detail(columns, t, f):
+    """Show how close a disputed maximum is to its strongest neighbour."""
+    neighbours = [columns[i][j] for i in range(max(0, t-1), min(len(columns), t+2))
+                  for j in range(max(0, f-1), min(len(columns[i]), f+2)) if (i, j) != (t, f)]
+    return [float(columns[t][f]), float(max(neighbours))]
+
+
+def analyse(query, references):
+    db = fp.FingerprintDB()
+    names = {db.add_track(str(path)): path.stem for path in references}
+    sr, audio = db._load_audio_mono_float32(str(query))
     window, hop = fp.FINGERPRINT_WINDOW_SIZE, fp.FINGERPRINT_HOP_LENGTH
+    if len(audio) < window:
+        raise ValueError(f"Lab query needs at least {window} samples after resampling")
+    peaks = fp._compute_constellation_map(audio, sr)
+    result = recognition(db, names, peaks)
     _, _, z = stft(audio, fs=sr, nperseg=window, noverlap=window - hop)
     db_scale = 20 * np.log10(np.abs(z) + 1e-10)
-    pixels = np.clip((db_scale + 85) * 3, 0, 255).astype(np.uint8)
+
+    lessons = transform_lessons(audio, window)
+    columns = []
+    errors = np.empty(z.shape)
+    for t, frame in enumerate(edu.stft(audio.tolist(), window, hop)):
+        columns.append(edu.decibels(frame))
+        errors[:, t] = np.abs(frame - z[:, t])
+    if len(columns) != z.shape[1]:
+        raise RuntimeError("STFT frame counts disagree")
+    manual_peaks = np.asarray(edu.local_peaks(columns, fp.FINGERPRINT_AMP_MIN),
+                              dtype=np.intp).reshape(-1, 2)
+    lessons["stft"] = {
+        "max": float(errors.max()), "perFrame": errors.max(axis=0).tolist(),
+        "rms": float(np.sqrt(np.mean(errors ** 2))),
+    }
+    alternate = recognition(db, names, manual_peaks)
+    common = Counter(result["hashes"]) & Counter(alternate["hashes"])
+    lessons["commonHashes"] = sum(common.values())
+    ref_coords = set(map(tuple, result["peaks"]))
+    manual_coords = set(map(tuple, alternate["peaks"]))
+    lessons["commonPeaks"] = len(ref_coords & manual_coords)
+    if ref_coords != manual_coords:
+        t, f = min(ref_coords ^ manual_coords)
+        lessons["difference"] = {
+            "frame": t, "bin": f, "inManual": (t, f) in manual_coords,
+            "manual": peak_detail(columns, t, f), "reference": peak_detail(db_scale.T, t, f),
+        }
+    # Both runs have finished. Avoid serializing thousands of identical votes.
+    if alternate == result:
+        alternate = {}
+    alternate["pixels"] = heatmap(np.asarray(columns).T)
     return {
-        "tracks": tracks, "peaks": peaks.tolist(), "hashes": hashes,
+        **result, "manual": alternate, "lessons": lessons,
         "sr": sr, "hop": hop, "window": window, "threshold": fp.FINGERPRINT_AMP_MIN,
         "frames": z.shape[1], "rows": z.shape[0], "seconds": len(audio) / sr,
-        "pixels": base64.b64encode(pixels.tobytes()).decode("ascii"),
+        "pixels": heatmap(db_scale),
         "frequencyBits": fp.HASH_FREQUENCY_BITS, "deltaBits": fp.HASH_TIME_DELTA_BITS,
     }
 
@@ -88,6 +170,9 @@ def main():
                            encoding="utf-8")
     print(args.output.resolve())
     print(f"{len(data['peaks'])} peaks, {len(data['hashes'])} hashes")
+    print("Max complex STFT error:", data["lessons"]["stft"]["max"])
+    print("Shared peaks:", data["lessons"]["commonPeaks"],
+          "shared pairs:", data["lessons"]["commonHashes"])
     for track in data["tracks"]:
         print(track["name"], track["hist"][:3])
 

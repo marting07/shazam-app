@@ -16,6 +16,22 @@ python explore_constellations.py music_db/song_a.wav music_db/song_b.wav
 Open `data/results/constelaciones.html`. The first WAV supplies the query.
 Both files are indexed locally. Use `--output` to keep multiple examples.
 
+**Comparar motores** walks through the direct DFT, radix-2 FFT, periodic Hann,
+STFT, peaks and alignment votes. Click either plot or move the shared cursor.
+The first two steps use the same 128 samples near the largest absolute value.
+The STFT and recognition steps use the whole query (up to five seconds).
+Use **Primer pico distinto** when available to inspect a disagreement.
+Switch engines above the full constellation map to inspect individual pairs
+and the votes they cast. See the [Spanish walkthrough](docs/auditoria.md).
+
+Open **Fourier** to add real cosine components in descending energy order or
+inspect bit reversal and each FFT butterfly. The DFT and FFT lessons link to
+the selected frequency. The Python transforms run during generation. The browser
+calculates partial sums and displays the stored FFT states without a server.
+
+The lab needs at least 4096 query samples at 44100 Hz. It embeds a 128-sample
+excerpt, track names and derived data. Keep generated HTML private under `data/`.
+
 It fingerprints audio by:
 1. Computing spectrogram peak constellations
 2. Hashing peak pairs into compact tokens
@@ -24,6 +40,8 @@ It fingerprints audio by:
 ## Project Layout
 
 - `fingerprint.py`: core fingerprinting + matching engine
+- `educational_dsp.py`: standard-library transforms and peak detection for the lab
+- `explore_constellations.py`: compares both query paths against one local index
 - `build_db.py`: builds a fingerprint index (`.pkl`) from WAV files
 - `app.py`: PyQt6 desktop app that records from microphone and identifies a song
 - `prepare_fma.py`: converts MP3 dataset files to WAV recursively (ffmpeg)

@@ -69,6 +69,64 @@ output{display:block;font:14px/1.75 Menlo,monospace;color:#233f79;overflow-wrap:
 #decision{margin:0}
 footer .wrap{padding:36px 0;color:#c1cce0;font-size:14px}
 footer a{color:var(--ice)}
+#compare{background:linear-gradient(165deg,#fff 35%,#edf3ff);border-bottom:1px solid var(--rule)}
+#compare h2 em{display:inline;color:var(--blue)}
+#steps{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border-bottom:1px solid var(--rule)}
+#steps button{background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--muted);padding:14px 0}
+#steps button:is([aria-pressed=true],:hover){border-color:var(--action);color:var(--blue);background:#eaf1ff}
+#steps small{font:12px Menlo,monospace;margin-right:9px}
+#lesson{padding-top:24px;display:flex;justify-content:space-between;align-items:baseline;gap:18px;flex-wrap:wrap}
+h3{font-size:clamp(24px,2.4vw,34px);font-weight:500;letter-spacing:-.04em;margin:0 0 8px}
+#math{font:14px/1.65 Menlo,monospace;color:var(--blue);overflow-wrap:anywhere}
+#detail{margin-bottom:6px;max-width:90ch}
+#compare figcaption{display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+#compare figcaption span{font:14px Menlo,monospace;color:var(--muted)}
+#compare canvas{height:230px;border-radius:12px}
+#compare figure + figure i{background:#00816e}
+#probe{display:flex;align-items:center;gap:16px;flex:1}
+#probe input{min-width:60px;flex:1;accent-color:var(--blue)}
+#metrics{margin:14px 0 0}
+#tools{padding-top:20px;gap:26px}
+#compare [hidden]{display:none}
+#compare button:disabled{opacity:.45;cursor:default}
+#difference{padding:14px 0;border-bottom:1px solid var(--rule)}
+#lessonControls{display:flex;gap:8px;margin-left:auto}
+#contrast{font-size:15px;margin:10px 0 0}
+#engine{margin:0 0 15px}
+#fourier{background:#fff;border-bottom:1px solid var(--rule)}
+#fourier h2 em{display:inline;color:var(--blue)}
+#fourier h2{margin-bottom:20px}
+#fourier p{margin:12px 0 18px;max-width:95ch}
+#fourier [hidden]{display:none}
+#fourier canvas{display:block;width:100%;height:330px;background:radial-gradient(ellipse at 35% 30%,#152d60,#0e1d3d 90%);border-radius:16px;cursor:crosshair}
+#fourier output{font-size:14px;margin:14px 0 0}
+#fourier aside{margin:12px 0}
+#fourier .controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}
+#fourier label{display:flex;gap:14px;align-items:center;flex:1;min-width:240px;font-variant-numeric:tabular-nums}
+#fourier input{flex:1;min-width:60px;accent-color:var(--blue)}
+#fourier button:disabled{opacity:.45;cursor:default}
+#fourier .mathline{font:14px/1.6 Menlo,monospace;color:var(--blue);overflow-wrap:anywhere}
+#passes{display:flex;gap:5px;flex:1}
+#passes button{flex:1;padding:10px 6px}
+#focusLink{margin-top:16px;display:inline-block;color:var(--blue);font-weight:500}
+#focusLink:hover{text-decoration:underline}
+#spectrum{background:linear-gradient(#f5f8ff,white)}
+@media(max-width:760px){
+ #fourier label{flex-basis:100%}
+ #fourier .controls{gap:8px}
+ #fourier aside{gap:10px;font-size:12px}
+ #fourier canvas{height:315px}
+ #fourier output,#fourier .mathline{font-size:12px}
+ #passes{flex-basis:100%}
+ #passes button{padding:9px 2px}
+}
+@media(max-width:900px){
+ #steps{grid-template-columns:repeat(3,1fr)}
+ #steps button{font-size:14px;padding:11px 0}
+ #steps small{margin-right:4px;font-size:10px}
+ #tools{gap:12px}#probe{flex-basis:100%}
+ #lesson{gap:0}#compare canvas{height:170px}#math{font-size:12px}
+}
 @media(max-width:970px){
  .wrap{width:90%}.bar nav{gap:18px}.actions{gap:18px;font-size:15px}
  .hero .wrap{min-height:460px}.copy{padding:44px 0}h1{font-size:5.6vw}
@@ -107,8 +165,8 @@ footer a{color:var(--ice)}
   </a>
   <button id="menu" aria-controls="links" aria-expanded="false" aria-label="Menú"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 5h20M2 12h20M2 19h20"/></svg></button>
   <nav id="links" aria-label="Secciones">
-   <a href="#spectrum">Constelación</a><a href="#alignment">Alineación</a>
-   <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo de Wang <span class="arrow">↗</span></a>
+   <a href="#compare">Motores</a><a href="#fourier">Fourier</a><a href="#spectrum">Constelación</a><a href="#alignment">Alineación</a>
+   <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo <span class="arrow">↗</span></a>
    <a class="outline" href="https://github.com/marting07/shazam-app">GitHub <span class="arrow">↗</span></a>
   </nav>
  </div>
@@ -121,17 +179,82 @@ footer a{color:var(--ice)}
    <h1>Constelaciones <em>sonoras.</em></h1>
    <p id="intro"></p>
    <div class="actions">
-    <a class="primary" href="#spectrum">Explorar picos <span class="arrow">↓</span></a>
-    <a href="#alignment">Comparar pistas <span class="arrow">↘</span></a>
+    <a class="primary" href="#compare">Comparar motores <span class="arrow">↓</span></a>
+    <a href="#spectrum">Explorar picos <span class="arrow">↘</span></a>
    </div>
    <div id="stats"></div>
   </div>
   <canvas id="orbit" width="620" height="536" aria-hidden="true"></canvas>
  </div>
 </div>
+<section id="compare"><div class="wrap">
+ <div class="tag">Laboratorio · Paso a paso</div>
+ <h2>Una señal, <em>dos motores.</em></h2>
+ <nav id="steps" aria-label="Etapas del reconocimiento"></nav>
+ <div id="lesson"><h3 id="topic"></h3><span id="math"></span></div>
+ <p id="detail"></p>
+ <div class="grid">
+  <figure><figcaption><b><i></i>Python educativo</b><span id="leftValue"></span></figcaption>
+   <canvas id="leftPlot" aria-label="Resultado del cálculo manual"></canvas></figure>
+  <figure><figcaption><b><i></i>SciPy</b><span id="rightValue"></span></figcaption>
+   <canvas id="rightPlot" aria-label="Resultado de referencia"></canvas></figure>
+ </div>
+ <div class="row" id="tools">
+  <label id="probe"><span id="position"></span><input id="cursor" type="range" min="0" step="1"></label>
+  <label id="candidateLabel" hidden>Pista <select id="compareTrack"></select></label>
+  <button id="disputed" hidden>Primer pico distinto</button>
+  <div id="lessonControls"><button id="back" aria-label="Paso anterior">←</button><button id="forward" class="primary"></button></div>
+ </div>
+ <output id="metrics" aria-live="polite"></output>
+ <output id="difference" hidden></output>
+ <p id="contrast"></p>
+ <a id="focusLink" href="#fourier"></a>
+</div></section>
+<section id="fourier"><div class="wrap">
+ <div class="tag">Fourier · <span id="excerpt"></span></div>
+ <h2>Dentro de <em>la señal.</em></h2>
+ <nav aria-label="Explorar Fourier">
+  <button id="sumTab" aria-controls="sumView">Sumar ondas</button>
+  <button id="fftTab" aria-controls="fftView">FFT paso a paso</button>
+ </nav>
+ <div id="sumView">
+  <p>Reconstruye el recorte de la DFT. Añade componentes de mayor a menor energía. Arriba verás la última onda añadida y abajo, cómo cambia la suma al incluirla.</p>
+  <div class="controls">
+   <label><span id="countLabel"></span><input id="count" type="range" min="0" value="3" aria-label="Número de componentes"></label>
+   <button id="less" aria-label="Quitar una componente">−</button>
+   <button id="more" aria-label="Añadir una componente">+</button>
+   <button id="all">Sumar todas</button><button id="clearSum">Reiniciar</button>
+  </div>
+  <div class="mathline" id="term"></div>
+  <aside><span><i class="anchor"></i>Última onda</span><span><i></i>Suma anterior</span><span><i style="background:#00816e"></i>Suma actual</span><span>┄ Original</span></aside>
+  <canvas id="wave" aria-label="Componente sinusoidal y comparación de las sumas con la señal original"></canvas>
+  <label style="margin-top:14px"><span id="sampleLabel"></span><input id="sample" type="range" min="0" aria-label="Muestra inspeccionada"></label>
+  <output id="equation" aria-live="polite"></output>
+  <p>La frecuencia indica cuántos ciclos caben por segundo. La amplitud fija la altura y la fase desplaza la onda. Para una señal real sumamos cada frecuencia con su reflejo negativo. La media y la frecuencia de Nyquist se cuentan una sola vez.</p>
+ </div>
+ <div id="fftView" hidden>
+  <p id="passText"></p>
+  <div class="controls">
+   <nav id="passes" aria-label="Etapa de la FFT"></nav>
+   <button id="prevPass" aria-label="Etapa anterior">←</button>
+   <button id="nextPass">Siguiente →</button>
+  </div>
+  <div class="mathline" id="rotation"></div>
+  <canvas id="butterfly" style="margin-top:14px" aria-label="Entradas y salidas de la etapa seleccionada de la FFT"></canvas>
+  <div class="controls">
+   <label><span id="slotLabel"></span><input id="slot" type="range" min="0" aria-label="Posición de salida"></label>
+   <button id="follow">Seguir bin de la DFT</button>
+  </div>
+  <output id="arithmetic" aria-live="polite"></output>
+  <p id="passHint"></p>
+ </div>
+</div></section>
 <section id="spectrum"><div class="wrap">
 <div class="tag">01 &nbsp; / &nbsp; Figura 1 · Tiempo y frecuencia</div>
 <h2>Del espectro a la huella</h2>
+<nav id="engine" aria-label="Motor de la consulta para el mapa y los votos">
+ <button data-engine="manual">Python educativo</button><button data-engine="reference">SciPy</button>
+</nav>
 <div class="row">
 <nav aria-label="Capas del gráfico">
 <button data-mode="spectrum">Espectrograma</button>
@@ -170,7 +293,9 @@ footer a{color:var(--ice)}
 <script type="application/json" id="trace">__TRACE__</script>
 <script>
 'use strict';
-const d=JSON.parse(document.getElementById('trace').textContent);
+const reference=JSON.parse(document.getElementById('trace').textContent);
+const manual={...reference,...reference.manual};
+let d=reference;
 const el=id=>document.getElementById(id), sec=d.hop/d.sr, hz=d.sr/d.window;
 const menu=el('menu');
 function closeMenu(){menu.setAttribute('aria-expanded','false')}
@@ -181,20 +306,23 @@ document.addEventListener('keydown',e=>{
 });
 const fmt=n=>n.toLocaleString('es-MX'), fixed=n=>n.toFixed(3);
 const blue='#8ebaff', gold='#ffdb67', coral='#ff8256';
-const groups=new Map(d.peaks.map(([t,f])=>[[t,f].join(),[]]));
 // Arithmetic division preserves all 36 bits. JS bitwise operators truncate to 32.
 const T=2**d.deltaBits,F=2**d.frequencyBits;
-for(const [h,t] of d.hashes){
- const a=Math.floor(h/T/F), b=Math.floor(h/T)%F, delta=h%T;
- groups.get([t,a].join()).push({t:t+delta,f:b,h,delta});
+function groupPairs(data){
+ const groups=new Map(data.peaks.map(([t,f])=>[[t,f].join(),[]]));
+ for(const [h,t] of data.hashes){
+  const a=Math.floor(h/T/F), b=Math.floor(h/T)%F, delta=h%T;
+  groups.get([t,a].join()).push({t:t+delta,f:b,h,delta});
+ }
+ return data.peaks.map(([t,f])=>({t,f,pairs:groups.get([t,f].join())})).sort((a,b)=>a.t-b.t||a.f-b.f);
 }
-const peaks=d.peaks.map(([t,f])=>({t,f,pairs:groups.get([t,f].join())})).sort((a,b)=>a.t-b.t||a.f-b.f);
+let peaks=groupPairs(d);
 let mode='pairs', index=0, selected=0, graph;
-const maxBin=peaks.reduce((m,p)=>Math.max(m,p.f),0);
+const maxBin=[manual,reference].reduce((m,data)=>data.peaks.reduce((n,[,f])=>Math.max(n,f),m),0);
 const ceiling=Math.min(d.rows-1,Math.max(100,Math.ceil(maxBin*1.04)));
 const source=d.tracks[0], duration=d.seconds;
 el('intro').textContent='Descubre cómo se identifica una canción a partir de '+duration.toLocaleString('es-MX',{maximumFractionDigits:2})+' segundos de la pista '+source.name+'. Sigue sus picos de frecuencia hasta encontrar dónde empieza el fragmento.';
-el('stats').textContent=fmt(peaks.length)+' picos · '+fmt(d.hashes.length)+' pares · '+fmt(d.hashes.filter(([h])=>h%T===0).length)+' simultáneos';
+el('stats').textContent='SciPy · '+fmt(peaks.length)+' picos · '+fmt(d.hashes.length)+' pares · '+fmt(d.hashes.filter(([h])=>h%T===0).length)+' simultáneos';
 el('settings').textContent=fmt(d.sr)+' Hz · Ventana '+d.window+' · Salto '+d.hop+' · Umbral > '+d.threshold+' dB';
 
 // Decorative projection. The actual time-frequency coordinates appear in the plots below.
@@ -265,15 +393,19 @@ new ResizeObserver(()=>{
  clearTimeout(resizeTimer);
  resizeTimer=setTimeout(drawOrbit,100);
 }).observe(el('orbit'));
-const heat=document.createElement('canvas'), bytes=atob(d.pixels);
-heat.width=d.frames;heat.height=d.rows;
-const ctx=heat.getContext('2d'), img=ctx.createImageData(d.frames,d.rows);
-for(let i=0;i<bytes.length;i++){
- const v=bytes.charCodeAt(i)/255;
- const j=4*((d.rows-1-Math.floor(i/d.frames))*d.frames+i%d.frames);
- img.data.set([8+238*v*v,19+213*v,43+212*Math.sin(v*1.7),255],j);
+function makeHeat(data){
+ const heat=document.createElement('canvas'), bytes=atob(data.pixels);
+ heat.width=data.frames;heat.height=data.rows;
+ const ctx=heat.getContext('2d'), img=ctx.createImageData(data.frames,data.rows);
+ for(let i=0;i<bytes.length;i++){
+  const v=bytes.charCodeAt(i)/255;
+  const j=4*((data.rows-1-Math.floor(i/data.frames))*data.frames+i%data.frames);
+  img.data.set([8+238*v*v,19+213*v,43+212*Math.sin(v*1.7),255],j);
+ }
+ ctx.putImageData(img,0,0);
+ return heat;
 }
-ctx.putImageData(img,0,0);
+const images=new Map([[reference,makeHeat(reference)],[manual,makeHeat(manual)]]);
 
 function axes(id,x0,x1,y1,unit=''){
  const c=el(id), w=c.clientWidth, h=c.clientHeight, ratio=window.devicePixelRatio||1;
@@ -303,7 +435,7 @@ function drawMap(){
  g.textAlign='left';g.fillText('Hz',5,11);
  if(mode==='spectrum'||mode==='both'){
   g.globalAlpha=mode==='both' ? .72 : 1;
-  g.drawImage(heat,0,d.rows-limit-1,d.frames,limit+1,left,top,ww,hh);
+  g.drawImage(images.get(d),0,d.rows-limit-1,d.frames,limit+1,left,top,ww,hh);
   g.globalAlpha=1;
  }
  const point=(p,color,r)=>{
@@ -363,7 +495,7 @@ el('prev').onclick=()=>choose(index-1);el('next').onclick=()=>choose(index+1);
 el('pair').onchange=showPair;el('range').onchange=drawMap;
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;drawMap()});
 
-const end=Math.max(1,...d.tracks.map(c=>Math.ceil(c.dots.reduce((m,[q,t])=>Math.max(m,t),0)*sec)));
+const end=Math.max(1,...[reference,manual].flatMap(data=>data.tracks.map(c=>Math.ceil(c.dots.reduce((m,[q,t])=>Math.max(m,t),0)*sec))));
 function drawVotes(){
  showHits();
  const c=d.tracks[selected], best=c.hist[0]?.[0];
@@ -383,16 +515,356 @@ function drawVotes(){
  }
  const winner=Math.max(...d.tracks.map(t=>t.score));
  const ties=c.hist.filter(([,n])=>n===c.score).length;
- el('decision').textContent='Pista '+c.name+' · '+fmt(c.score)+' votos en el máximo. '+(c.score<5?'Queda bajo el umbral de la app.':c.score<winner?'Supera por sí sola el umbral de 5, pero pierde frente a la otra pista.':d.tracks.every(t=>t.score===winner)?'Empate entre pistas.':'Gana entre las dos pistas.');
+ el('decision').textContent=(d===manual?'Python educativo':'SciPy')+' · Pista '+c.name+' · '+fmt(c.score)+' votos en el máximo. '+(c.score<5?'Queda bajo el umbral de la app.':c.score<winner?'Supera por sí sola el umbral de 5, pero pierde frente a la otra pista.':d.tracks.every(t=>t.score===winner)?'Empate entre pistas.':'Gana entre las dos pistas.');
  el('vote').textContent=best===undefined?'Sin huellas comunes.':fmt(c.hist.reduce((sum,[,n])=>sum+n,0))+' coincidencias · '+best+' saltos × '+(sec*1000).toFixed(3)+' ms ≈ '+fixed(best*sec)+' s'+(ties>1?' · '+ties+' desfases empatados':'');
  Array.from(el('candidates').children).forEach((b,i)=>b.setAttribute('aria-pressed',selected===i));
 }
 d.tracks.forEach((t,i)=>{
  const b=document.createElement('button');b.textContent=(i?'Otra pista · ':'Origen · ')+t.name;
- b.onclick=()=>{selected=i;drawVotes()};el('candidates').append(b);
+ b.onclick=()=>{selected=i;el('compareTrack').value=i;drawVotes();renderLesson()};el('candidates').append(b);
 });
-let initial=peaks.findIndex(a=>a.t>d.frames*.35&&a.pairs.length&&a.pairs[0].delta>0&&a.pairs.at(-1).delta>=5);
-choose(Math.max(0,initial));drawVotes();
-window.addEventListener('resize',()=>{drawMap();drawVotes()});
+function activate(data,first=false){
+ const previous=first?null:peaks[index], layer=mode;
+ if(d!==data){d=data;peaks=groupPairs(d)}
+ const same=peaks.findIndex(p=>p.t===previous?.t&&p.f===previous?.f);
+ const initial=peaks.findIndex(a=>a.t>d.frames*.35&&a.pairs.length&&a.pairs[0].delta>0&&a.pairs.at(-1).delta>=5);
+ choose(previous&&same>=0?same:Math.max(0,initial));
+ mode=layer;drawMap();drawVotes();
+ for(const b of el('engine').children)b.setAttribute('aria-pressed',(b.dataset.engine==='manual')===(data===manual));
+}
+for(const b of el('engine').children)b.onclick=()=>activate(b.dataset.engine==='manual'?manual:reference);
+activate(reference,true);
+
+const lessons=d.lessons, sci=x=>x===0?'0':x.toExponential(2);
+const stages=[
+ ['DFT','Sumar ondas, una frecuencia a la vez','X[k] = Σ x[n] exp(−2πikn/N)',
+  'La altura de cada punto indica cuánto pesa esa frecuencia. Sumamos las '+lessons.length+' muestras del recorte que empieza en '+fixed(lessons.start/d.sr)+' s. SciPy calcula la misma transformada con una FFT.'],
+ ['FFT','La misma suma, con menos operaciones','(a, b) → (a + Wb, a − Wb)',
+  'La FFT separa índices pares e impares y combina sus resultados con una rotación W. Usamos el mismo recorte sin ventana que en la DFT. El resultado debe coincidir, aunque el orden de las sumas cambie.'],
+ ['Hann','Suavizar los bordes de cada ventana','w[n] = ½ − ½ cos(2πn/N)',
+  'Multiplicamos cada muestra por este peso para reducir la fuga espectral. La ventana periódica usa N en el denominador, no N − 1. El centro conserva la señal y los extremos la atenúan.'],
+ ['STFT','Ver cómo cambian las frecuencias','Zₘ = FFT(xₘ · w) / Σ w',
+  'Ahora recorremos toda la consulta en ventanas de '+fmt(d.window)+' muestras con saltos de '+d.hop+'. Ambos motores centran las ventanas y rellenan los extremos con ceros. Más luz indica mayor magnitud.'],
+ ['Picos','Conservar los máximos locales','M = 20 log₁₀(|Z| + 10⁻¹⁰)',
+  'Cada punto supera '+d.threshold+' dB y es máximo en su vecindad de 3 × 3. Quitamos el interior de las mesetas. El naranja señala puntos exclusivos de un motor.'],
+ ['Votos','Alinear las huellas de la consulta','Δt = t de pista − t de consulta',
+  'Ambos motores emparejan sus picos con el mismo algoritmo y buscan en el mismo índice de SciPy. Cada coincidencia vota por un desfase. Compara el máximo de cada pista en los dos motores.']
+];
+let step=0, fourierBin=0;
+const cursor=el('cursor'), panels=[manual,reference];
+const coordinates=panels.map(data=>new Set(data.peaks.map(([t,f])=>t*d.rows+f)));
+const peakCounts=panels.map(data=>{
+ const count=new Array(d.frames).fill(0);
+ for(const [t] of data.peaks)count[t]++;
+ return count;
+});
+function lessonPlot(side,pos){
+ const data=panels[side], color=side?'#59e1c3':'#91baff';
+ const canvas=el(side?'rightPlot':'leftPlot'), value=el(side?'rightValue':'leftValue');
+ const w=canvas.clientWidth,h=canvas.clientHeight,ratio=window.devicePixelRatio||1;
+ canvas.width=w*ratio;canvas.height=h*ratio;
+ const g=canvas.getContext('2d');g.scale(ratio,ratio);
+ const line=lessons[['dft','fft','hann'][step]];
+ const series=line?.[side?'reference':'manual'];
+ const track=Number(el('compareTrack').value), candidate=data.tracks[track];
+ const limit=step<2?lessons.length/2:step===2?d.window-1:step===5?end:d.frames-1;
+ const min=step===5?-Math.ceil(duration):0;
+ const max=line?Math.max(...line.manual,...line.reference)||1:step===5?
+  Math.max(3,...panels.map(p=>p.tracks[track].score)):ceiling;
+ const left=51,top=22,width=w-left-22,height=h-top-30;
+ const x=i=>left+(i-min)/(limit-min)*width,y=v=>top+(1-v/max)*height;
+ const tick=i=>step<2?Math.round(i*d.sr/lessons.length):step===2?Math.round(i):
+   Number((step===5?i:i*sec).toFixed(2))+'s';
+ g.font='11px Menlo,monospace';g.fillStyle='#c9d9ff';g.strokeStyle='#30487a';
+ g.fillText(['|X|','|X|','Peso','Hz','Hz','Votos'][step],7,14);
+ g.textAlign='right';
+ for(let i=0;i<=3;i++){
+  const v=max*i/3;
+  const label=line?Number(v.toPrecision(3)):Math.round(v*(step===5?1:hz));
+  g.fillText(label,left-6,y(v)+4);
+  g.beginPath();g.moveTo(left,y(v));g.lineTo(left+width,y(v));g.stroke();
+ }
+ g.textAlign='center';
+ const ticks=w<420?3:5;
+ for(let i=0;i<=ticks;i++){
+  const v=min+(limit-min)*i/ticks;
+  g.fillText(tick(v),x(v),h-10);
+ }
+ if(line){
+  g.beginPath();
+  for(let i=0;i<=limit;i++)g.lineTo(x(i),y(series[i]));
+  g.strokeStyle=color;g.lineWidth=2;g.stroke();
+  g.lineTo(x(limit),y(0));g.lineTo(left,y(0));g.closePath();
+  const shade=g.createLinearGradient(0,top,0,y(0));
+  shade.addColorStop(0,color+'88');shade.addColorStop(1,color+'05');
+  g.fillStyle=shade;g.fill();
+  value.textContent=(step===2?'w':'|X|')+' = '+series[pos].toPrecision(6);
+ }else if(step===3){
+  g.drawImage(images.get(data),0,d.rows-ceiling-1,d.frames,ceiling+1,left,top,width,height);
+  value.textContent=d.frames+' ventanas';
+ }else if(step===4){
+  for(const [t,f] of data.peaks){
+   const common=coordinates[1-side].has(t*d.rows+f);
+   g.fillStyle=common?color:coral;
+   g.beginPath();g.arc(x(t),y(f),common?1.35:3,0,Math.PI*2);g.fill();
+  }
+  if(lessons.difference?.frame===pos){
+   g.strokeStyle=gold;g.lineWidth=2;g.beginPath();
+   g.arc(x(pos),y(lessons.difference.bin),7,0,2*Math.PI);g.stroke();
+  }
+  value.textContent=fmt(data.peaks.length)+' picos';
+ }else{
+  const best=candidate.hist[0]?.[0];
+  for(const [offset,count] of [...candidate.hist].reverse()){
+   g.fillStyle=offset===best?coral:color;
+   g.fillRect(x(offset*sec),y(count),offset===best?3:1,Math.max(1,y(0)-y(count)));
+  }
+  value.textContent=fmt(candidate.score)+' votos'+(best===undefined?'':' · '+fixed(best*sec)+' s');
+ }
+ if(step<5){
+  g.strokeStyle='#ffbc84';g.lineWidth=1;g.setLineDash([4,3]);
+  g.beginPath();g.moveTo(x(pos),top);g.lineTo(x(pos),y(0));g.stroke();
+  if(line){g.fillStyle=coral;g.beginPath();g.arc(x(pos),y(series[pos]),4,0,2*Math.PI);g.fill()}
+ }
+ canvas.onclick=e=>{
+  if(step===5)return;
+  cursor.value=Math.round((e.offsetX-left)*limit/width);
+  renderLesson();
+ };
+}
+function renderLesson(){
+ const pos=Number(cursor.value);
+ if(step<2)fourierBin=pos;
+ lessonPlot(0,pos);lessonPlot(1,pos);
+ el('position').textContent=step<2?'Bin '+pos+' · '+Math.round(pos*d.sr/lessons.length)+' Hz':
+  step===2?'Muestra '+pos:'Ventana '+pos+' · '+fixed(pos*sec)+' s';
+ const line=lessons[['dft','fft','hann'][step]];
+ const errors=lessons.stft;
+ const diff=lessons.difference;
+ el('difference').hidden=step!==4||diff?.frame!==pos;
+ if(!el('difference').hidden){
+  const describe=([level,near])=>level.toFixed(8)+' / '+near.toFixed(8)+' dB';
+  el('difference').textContent='Pico exclusivo de '+(diff.inManual?'Python':'SciPy')+' a '+fixed(diff.bin*hz)+' Hz. Celda / vecino más alto: Python '+describe(diff.manual)+' · SciPy '+describe(diff.reference)+'.';
+ }
+ const pairCount=data=>fmt(data.hashes.length);
+ el('metrics').textContent=line?'Error absoluto aquí: '+sci(line.error[pos])+' · Máximo: '+sci(line.max):
+  step===3?'Error máximo en esta ventana: '+sci(errors.perFrame[pos])+' · Global: '+sci(errors.max)+' · RMS: '+sci(errors.rms):
+  step===4?'Picos en esta ventana: '+peakCounts[0][pos]+' / '+peakCounts[1][pos]+' · En común en toda la consulta: '+fmt(lessons.commonPeaks):
+  'Pares (Python / SciPy): '+pairCount(manual)+' / '+pairCount(reference)+' · Huellas con el mismo tiempo de ancla: '+fmt(lessons.commonHashes);
+}
+function goTo(i){
+ step=i;
+ el('focusLink').hidden=i>1;
+ el('focusLink').textContent=i===0?'Reconstruir la señal ↓':'Ver las mariposas de la FFT ↓';
+ const [,title,formula,detail]=stages[i];
+ el('topic').textContent=title;el('math').textContent=formula;el('detail').textContent=detail;
+ el('contrast').textContent=[
+  'Mostramos la mitad no negativa del espectro en Hz. El error compara los números complejos completos, incluida la fase.',
+  'Diferencia máxima entre la FFT educativa y la DFT directa: '+sci(lessons.fftVsDft)+'. La FFT reduce el coste de O(N²) a O(N log N).',
+  'Mueve el cursor hacia los extremos. Un peso de 0 elimina la muestra y uno de 1 la conserva.',
+  'Comparamos los coeficientes complejos antes de convertirlos a color, incluso fuera del rango visible. RMS es la raíz del error cuadrático medio.',
+  'El redondeo puede cambiar un máximo cerca del umbral o cuando dos vecinos casi empatan. En el mapa inferior puedes inspeccionar sus pares con cada motor.',
+  'En naranja aparece un desfase ganador. El umbral de la app es de 5 votos. La altura de cada barra cuenta votos, no una probabilidad.'
+ ][i];
+ Array.from(el('steps').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+ el('probe').hidden=i===5;el('candidateLabel').hidden=i!==5;
+ el('disputed').hidden=i!==4||!lessons.difference;
+ const nextMax=i<2?lessons.length/2:i===2?d.window-1:d.frames-1;
+ if(Number(cursor.max)!==nextMax){
+  cursor.max=nextMax;
+  cursor.value=i<2?fourierBin:Math.floor(nextMax*.35);
+ }
+ el('back').disabled=i===0;
+ el('forward').textContent=i===5?'Explorar pares ↓':stages[i+1][0]+' →';
+ renderLesson();
+}
+stages.forEach(([name],i)=>{
+ const button=document.createElement('button'),number=document.createElement('small');
+ number.textContent='0'+(i+1);button.append(number,name);
+ button.onclick=()=>goTo(i);el('steps').append(button);
+});
+reference.tracks.forEach((track,i)=>el('compareTrack').add(new Option(track.name,i)));
+el('compareTrack').onchange=()=>{selected=Number(el('compareTrack').value);drawVotes();renderLesson()};
+el('disputed').onclick=()=>{cursor.value=lessons.difference.frame;renderLesson()};
+el('back').onclick=()=>goTo(step-1);
+el('forward').onclick=()=>step===5?el('spectrum').scrollIntoView():goTo(step+1);
+cursor.oninput=renderLesson;
+const magnitudes=lessons.dft.manual.slice(0,lessons.length/2+1);
+fourierBin=magnitudes.indexOf(Math.max(...magnitudes));
+goTo(0);
+// Both views use the unwindowed excerpt from the DFT/FFT comparison above.
+const N=lessons.length, totalPasses=lessons.stages.length-1;
+const mint='#59e1c3', white='#e9f2ff';
+const numeric=v=>Math.abs(v)<0.000005?'0':Number(v.toFixed(5)).toString();
+const complex=([re,im])=>numeric(re)+(im<0?' − ':' + ')+numeric(Math.abs(im))+'i';
+el('excerpt').textContent=N+' muestras · '+fixed(lessons.start/d.sr)+' s';
+el('count').max=lessons.components.length;
+el('sample').max=N-1;el('sample').value=Math.floor(N/2);
+el('slot').max=N-1;el('slot').value=Number(cursor.value);
+
+function plotSurface(id){
+ const c=el(id),w=c.clientWidth,h=c.clientHeight,ratio=window.devicePixelRatio||1;
+ c.width=w*ratio;c.height=h*ratio;
+ const g=c.getContext('2d');g.scale(ratio,ratio);
+ function label(text,x,y,color=white,align='center'){
+  g.font=(w<500?10:12)+'px Menlo,monospace';g.textAlign=align;
+  g.fillStyle=color;g.fillText(text,x,y);
+ }
+ function stroke(x1,y1,x2,y2,color,width=1){
+  g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);
+  g.lineWidth=width;g.strokeStyle=color;g.stroke();
+ }
+ function dot(x,y,color,r=4){
+  g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();
+ }
+ return {c,g,w,h,label,stroke,dot};
+}
+
+const waves=lessons.components.map(([k,a,phi])=>
+ lessons.samples.map((_,n)=>a*Math.cos(2*Math.PI*k*n/N+phi)));
+const sums=[new Array(N).fill(0)];
+for(const wave of waves)sums.push(wave.map((v,n)=>v+sums.at(-1)[n]));
+const peakSize=values=>Math.max(...values.map(Math.abs));
+const amplitude=Math.max(peakSize(lessons.samples),...sums.map(peakSize))||1;
+function drawSum(){
+ const count=Number(el('count').value),n=Number(el('sample').value);
+ const [k,a,phi]=lessons.components[count-1]||[0,0,0];
+ const latest=waves[count-1]||sums[0],sum=sums[count],prev=sums[Math.max(0,count-1)];
+ el('countLabel').textContent=count+' / '+waves.length+' componentes';
+ el('sampleLabel').textContent='Muestra '+n+' · '+fixed(1000*n/d.sr)+' ms';
+ el('less').disabled=el('clearSum').disabled=count===0;
+ el('more').disabled=el('all').disabled=count===waves.length;
+ el('term').textContent=count?'k = '+k+' · '+fixed(k*d.sr/N)+' Hz · '+numeric(a)+' × cos(2π × '+k+' × n / '+N+(phi<0?' − ':' + ')+numeric(Math.abs(phi))+')':'Suma vacía. Añade la primera componente con +.';
+ const {c,g,w,h,label,stroke,dot}=plotSurface('wave');
+ const x=i=>18+i*(w-36)/(N-1);
+ const upper=v=>h*.235-v*h*.12/(peakSize(latest)||1);
+ const lower=v=>h*.665-v*h*.205/amplitude;
+ for(const y of [upper(0),lower(0)])stroke(x(0),y,x(N-1),y,'#51668c');
+ for(let i=0;i<N;i+=N/4){
+  stroke(x(i),35,x(i),h-34,'#344870');
+  label(i,x(i),h-12,blue);
+ }
+ label(N-1,x(N-1),h-12,blue);
+ label('01  /  Onda añadida · escala propia',16,21,coral,'left');
+ label('02  /  Reconstrucción',16,h*.43,mint,'left');
+ function curve(values,y,color,width){
+  g.beginPath();values.forEach((v,i)=>g.lineTo(x(i),y(v)));
+  g.strokeStyle=color;g.lineWidth=width;g.stroke();
+ }
+ curve(latest,upper,coral,2);
+ curve(prev,lower,blue,1.3);
+ curve(sum,lower,mint,2.8);
+ g.setLineDash([4,4]);curve(lessons.samples,lower,white,1.4);
+ stroke(x(n),30,x(n),h-30,gold);g.setLineDash([]);
+ dot(x(n),upper(latest[n]),coral);dot(x(n),lower(sum[n]),mint);
+ dot(x(n),lower(lessons.samples[n]),white,2.5);
+ const errors=sum.map((v,i)=>v-lessons.samples[i]);
+ const rms=Math.sqrt(errors.reduce((s,v)=>s+v*v,0)/N);
+ el('equation').textContent='En n = '+n+': '+numeric(prev[n])+' + ('+numeric(latest[n])+') ≈ '+numeric(sum[n])+' · Original: '+numeric(lessons.samples[n])+' · Error RMS: '+sci(rms)+' · Máximo: '+sci(peakSize(errors));
+ c.onclick=e=>{el('sample').value=Math.round((e.offsetX-18)*(N-1)/(w-36));drawSum()};
+}
+function addTerms(value){el('count').value=value;drawSum()}
+el('less').onclick=()=>addTerms(Number(el('count').value)-1);
+el('more').onclick=()=>addTerms(Number(el('count').value)+1);
+el('all').onclick=()=>addTerms(waves.length);
+el('clearSum').onclick=()=>addTerms(0);
+el('count').oninput=el('sample').oninput=drawSum;
+
+let pass=0;
+function drawPass(){
+ const slot=Number(el('slot').value), row=lessons.stages[pass];
+ const {c,w,h,label,stroke,dot}=plotSurface('butterfly');
+ const low=w<540, l=w*.19,r=w*.81,mid=w/2;
+ const aY=64,bY=178;
+ const binary=i=>i.toString(2).padStart(totalPasses,'0');
+ const last=pass===totalPasses;
+ el('slotLabel').textContent=(last?'Bin ':'Posición ')+slot+' / '+(N-1);
+ el('prevPass').disabled=pass===0;
+ el('nextPass').textContent=last?'Volver al inicio':'Siguiente →';
+ Array.from(el('passes').children).forEach((b,i)=>b.setAttribute('aria-pressed',pass===i));
+ function node(index,value,x,y,color,prefix=''){
+  dot(x,y,color,5);
+  label(prefix+'['+index+']',x,y-14,color);
+  if(low){
+   label(numeric(value[0]),x,y+20);
+   label((value[1]<0?'−':'+')+numeric(Math.abs(value[1]))+'i',x,y+34);
+  }else label(complex(value),x,y+24);
+ }
+ if(!pass){
+  const src=lessons.order[slot],value=lessons.samples[src];
+  el('passText').textContent='Paso 0. Invertimos los bits de cada índice, sin cambiar el valor de la muestra. Así quedan juntas las entradas que se combinarán primero.';
+  el('rotation').textContent='x['+src+'] → posición '+slot+' · '+binary(src)+' → '+binary(slot);
+  const gap=Math.min((w-56)/(totalPasses-1),88),start=mid-gap*(totalPasses-1)/2;
+  for(let j=0;j<totalPasses;j++){
+   const x=start+j*gap,target=w-x;
+   const bit=binary(src)[j],color=bit==='1'?coral:blue;
+   stroke(x,78,target,156,color,1.6);
+   dot(x,78,color);dot(target,156,color);
+   label(bit,x,62,color);label(bit,target,179,color);
+  }
+  label('Bits de entrada',mid,39,blue);label('Bits de salida',mid,207,mint);
+  el('arithmetic').textContent='x['+src+'] = '+numeric(value)+' → salida['+slot+'] = '+numeric(row[slot][0]);
+  el('passHint').textContent='Selecciona otra barra para ver de dónde viene. Las dos primeras posiciones contienen x[0] y x['+N/2+']. En el siguiente paso se suman y se restan.';
+ }else{
+  label('Entrada',l,24,blue);label('Salida',r,24,mint);
+  const width=2**pass, half=width/2, j=slot%half;
+  const i=slot-slot%width+j, other=i+half;
+  const before=lessons.stages[pass-1],a=before[i],b=before[other];
+  const angle=-2*Math.PI*j/width,wr=Math.cos(angle),wi=Math.sin(angle);
+  const rotated=[wr*b[0]-wi*b[1],wr*b[1]+wi*b[0]];
+  const sign=slot===i?' + ':' − ';
+  el('passText').textContent='Etapa '+pass+' de '+totalPasses+'. En cada bloque de '+width+' posiciones combinamos dos mitades de '+half+'. Cada cruce, llamado mariposa, genera una suma arriba y una resta abajo.';
+  el('rotation').textContent='W = exp(−2πi × '+j+' / '+width+') ≈ '+complex([wr,wi]);
+  for(const y of [aY,bY]){
+   stroke(l,aY,r,y,blue,1.8);stroke(l,bY,r,y,coral,1.8);
+  }
+  label('a + Wb',mid,aY-12,mint);label('a − Wb',mid,bY+21,mint);
+  node(i,a,l,aY,blue,'a ');node(other,b,l,bY,coral,'b ');
+  node(i,row[i],r,aY,slot===i?gold:mint);node(other,row[other],r,bY,slot===other?gold:mint);
+  el('arithmetic').textContent='Wb ≈ '+complex(rotated)+' · Salida ['+slot+'] = a'+sign+'Wb ≈ '+complex(row[slot]);
+  el('passHint').textContent=last?'La salida ya es X['+slot+']. Magnitud: '+numeric(Math.hypot(...row[slot]))+' · Error complejo frente a SciPy: '+sci(lessons.fft.error[slot])+'. Los índices por encima de '+N/2+' representan frecuencias negativas.':
+   'Azul: entrada a. Naranja: entrada b rotada por W. La salida amarilla pasará a la misma posición de la siguiente etapa. Cada etapa calcula '+N/2+' mariposas.';
+ }
+ const mags=row.map(z=>Math.hypot(...z)),scale=Math.max(...mags)||1;
+ const pitch=(w-32)/N;
+ label(last?'Magnitud final · elige un bin':'Magnitud de salida · elige una posición',16,h-80,white,'left');
+ mags.forEach((v,i)=>{
+  const x=16+(i+.5)*pitch;
+  stroke(x,h-17,x,h-17-Math.max(2,53*v/scale),i===slot?gold:blue,Math.max(1,pitch*.68));
+ });
+ dot(16+(slot+.5)*pitch,h-8,gold,3);
+ c.onclick=e=>{
+  if(e.offsetY<h-75)return;
+  el('slot').value=Math.floor((e.offsetX-16)/pitch);drawPass();
+ };
+}
+function setPass(i){pass=i;drawPass()}
+for(let i=0;i<=totalPasses;i++){
+ const b=document.createElement('button');
+ b.textContent=i;b.setAttribute('aria-label',i?'Etapa '+i:'Inversión de bits');
+ b.onclick=()=>setPass(i);el('passes').append(b);
+}
+el('prevPass').onclick=()=>setPass(pass-1);
+el('nextPass').onclick=()=>setPass((pass+1)%(totalPasses+1));
+el('slot').oninput=drawPass;
+function showFourier(fft){
+ el('sumTab').setAttribute('aria-pressed',!fft);
+ el('fftTab').setAttribute('aria-pressed',fft);
+ el('sumView').hidden=fft;el('fftView').hidden=!fft;
+ if(fft)drawPass();else drawSum();
+}
+el('sumTab').onclick=()=>showFourier(false);
+el('fftTab').onclick=()=>showFourier(true);
+el('focusLink').onclick=()=>{
+ el('slot').value=fourierBin;
+ if(step===0)el('count').value=lessons.components.findIndex(([k])=>k===fourierBin)+1;
+ showFourier(step===1);
+};
+el('follow').onclick=()=>{
+ el('slot').value=fourierBin;setPass(totalPasses);
+};
+showFourier(false);
+window.addEventListener('resize',()=>{if(el('sumView').hidden)drawPass();else drawSum()});
+window.addEventListener('resize',()=>{drawMap();drawVotes();renderLesson()});
 </script>
 </html>
