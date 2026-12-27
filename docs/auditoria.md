@@ -6,7 +6,7 @@ Auditoría de MiniShazam v2 con un subconjunto local de FMA Small. El objetivo e
 
 ## Recorrido visual
 
-1. Genera el visor con el comando de abajo y abre `data/results/constelaciones.html` en el navegador. El archivo contiene datos derivados del audio y se conserva en local. No requiere servidor.
+1. Genera el visor con el comando de abajo y abre `data/results/constelaciones.html` en el navegador. El archivo contiene 128 muestras del audio, nombres de pistas y datos derivados. Consérvalo en local. No requiere servidor.
 2. Alterna **Espectrograma**, **Constelación** y **Superponer**. Compara con la [figura 1 del artículo](https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2). Las figuras del visor usan tu audio FMA. Los parámetros son los de este repositorio.
 3. En **Pares**, elige un punto. El naranja es el ancla y los amarillos son destinos reales. Cambia el número de par y observa los votos de esa huella. Las flechas recorren las anclas. La escala completa llega a 22.050 Hz.
 4. Alterna **Origen** y **Otra pista** debajo. Compara la nube de coincidencias de la [figura 2](https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=3) con la diagonal de la [figura 3](https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=3). Mira la escala vertical de cada histograma antes de comparar alturas.
@@ -21,6 +21,73 @@ python explore_constellations.py \
 ```
 
 El [generador](../explore_constellations.py) construye un índice independiente de dos WAV, extrae hasta cinco segundos del primero con el mismo procedimiento del evaluador y traza las coincidencias. Acepta otras parejas de WAV. El tamaño del HTML crece con el número de coincidencias. Para la demo sin FMA se pueden usar `music_db/song_a.wav` y `music_db/song_b.wav`. Usa otro nombre de salida para conservar el primer ejemplo.
+
+### Fourier: del espectro a la señal y vuelta
+
+En **DFT**, elige una frecuencia y pulsa **Reconstruir la señal**. La componente
+seleccionada será la última en la suma. También puedes entrar por **Fourier**,
+reiniciar y añadir ondas una a una. El orden es por energía, no por frecuencia.
+La gráfica naranja cambia de escala para hacer visibles las ondas débiles.
+Las tres curvas inferiores comparten escala. Pulsa en el gráfico o mueve el
+cursor para comprobar la suma de una muestra. El error RMS y el máximo se
+calculan sobre las 128 muestras del recorte, no sobre la canción entera.
+
+Cada término vale `A cos(2πkn/N + φ)`. La fase es el argumento de `X[k]`.
+Como la señal es real, los coeficientes de índices `k` y `N−k` son conjugados.
+Juntos dan amplitud `2|X[k]|/N`. La media (0) y Nyquist (64) no tienen pareja
+distinta y usan `|X[k]|/N`. Por eso bastan 65 componentes para 128 muestras.
+
+En **FFT paso a paso**, la etapa 0 invierte el orden de los siete bits de cada
+índice. Por ejemplo, la muestra 16 pasa a la posición 4. Después se combinan
+bloques de 2, 4, 8 y hasta 128 elementos. En un bloque de tamaño `m`, la posición
+`j` de la primera mitad se empareja con `j + m/2`. La rotación
+`W = exp(−2πij/m)` se aplica a la segunda entrada antes de sumar y restar.
+Cada etapa tiene 64 de estas operaciones, llamadas mariposas.
+
+Selecciona una barra o una posición para inspeccionar los dos números complejos
+de entrada y ambas salidas. Solo la última etapa contiene los coeficientes
+finales. **Seguir bin de la DFT** salta a esa etapa y recupera el índice elegido
+en la comparación. Los estados intermedios proceden de la misma ejecución del
+motor educativo. No se registran durante la STFT de la consulta completa.
+
+### Comparar motores
+
+El [motor educativo](../educational_dsp.py) solo usa la biblioteca estándar de Python.
+Empieza después de la lectura, conversión a mono y remuestreo, que son comunes.
+No reemplaza al motor de la aplicación. Los dos caminos analizan la misma consulta y
+usan las mismas reglas de emparejamiento, el mismo índice de referencia construido
+con SciPy y el mismo contador de votos. Así se aísla el efecto de cambiar el análisis
+de la consulta sin cambiar también las pistas de referencia.
+
+1. **DFT**. Tomamos 128 muestras alrededor del mayor valor absoluto de la consulta.
+   Para cada frecuencia sumamos las muestras multiplicadas por rotaciones complejas.
+   La referencia es la FFT de SciPy sin normalización. El gráfico muestra magnitudes
+   no negativas en frecuencia, pero el error usa los 128 coeficientes complejos.
+2. **FFT**. Repetimos el cálculo en el mismo recorte, sin ventana. El orden de bits
+   invertido reúne las subsecuencias pares e impares. Cada etapa combina dos mitades
+   con una rotación. Se requieren potencias de dos. La DFT directa solo se ejecuta
+   en la demostración corta, no en cada ventana de 4096 muestras.
+3. **Hann**. Comparamos los 4096 pesos de la ventana periódica, no simétrica.
+   El cursor indica el peso por el que se multiplica cada muestra antes de la FFT.
+4. **STFT**. Sobre toda la consulta avanzamos 512 muestras por salto. Centramos la
+   primera ventana en la muestra cero, completamos los bordes con ceros y llegamos
+   al primer múltiplo del salto igual o posterior a la longitud de la consulta.
+   Dividimos por la suma de los pesos y conservamos 2049 frecuencias. Comparamos
+   los espectros complejos antes de convertir a dB y cuantizar la imagen.
+   El máximo y la raíz del error cuadrático medio se calculan en escala lineal.
+5. **Picos**. Comparamos coordenadas exactas, no solo el total. Si aparece
+   **Primer pico distinto**, contrasta la celda con sus ocho vecinos. El cálculo
+   manual usa doble precisión, mientras que la STFT de producción recibe float32.
+   Una diferencia pequeña puede crear o deshacer un empate cerca de un máximo.
+6. **Votos**. Elige una pista y compara el desfase y su puntuación. Las huellas
+   comunes se cuentan con multiplicidad y tiempo de ancla. Un pico diferente puede
+   alterar varios pares, incluso el orden de picos simultáneos al ordenar por tiempo.
+   El selector sobre el mapa detallado cambia también la alineación inferior.
+
+Los gráficos usan la misma escala por etapa. Haz clic en un gráfico o mueve el
+cursor para comparar la misma posición. Los cálculos se realizan al generar el
+archivo, no en el navegador. Si picos, pares y votos son idénticos, el HTML
+almacena una sola copia de esos resultados tras calcular ambas rutas.
 
 ## De la onda al voto
 

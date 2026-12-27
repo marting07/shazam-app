@@ -38,6 +38,20 @@ class ConstellationTests(unittest.TestCase):
         self.assertEqual(result["hashes"], [])
         self.assertEqual(result["tracks"][0]["hist"], [])
         self.assertEqual(result["tracks"][0]["score"], 0)
+        self.assertEqual(result["lessons"]["stft"]["max"], 0)
+        self.assertEqual(result["lessons"]["commonPeaks"], 0)
+        self.assertEqual(result["manual"]["pixels"], result["pixels"])
+
+    def test_different_manual_peaks_recompute_pairs_and_votes(self):
+        path = Path(__file__).resolve().parents[1] / "music_db" / "song_a.wav"
+        with patch("educational_dsp.local_peaks", return_value=[]):
+            result = analyse(path, [path])
+        self.assertGreater(result["tracks"][0]["score"], 0)
+        self.assertEqual(result["manual"]["tracks"][0]["score"], 0)
+        self.assertEqual(result["manual"]["hashes"], [])
+        self.assertEqual(result["lessons"]["commonHashes"], 0)
+        self.assertLess(result["lessons"]["fftVsDft"], 1e-10)
+        self.assertEqual(len(result["lessons"]["stft"]["perFrame"]), result["frames"])
 
     def test_each_pair_links_real_peaks_and_votes_match_recognition(self):
         path = Path(__file__).resolve().parents[1] / "music_db" / "song_a.wav"
