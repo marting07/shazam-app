@@ -18,7 +18,7 @@ DEMOS = {
 PUBLIC = re.compile(
     r"(?:[\w-]+\.(?:py|md)|requirements(?:-lab)?\.txt|\.gitignore|"
     r"\.github/workflows/ci\.yml|"
-    r"\.githooks/pre-(?:commit|push)|docs/(?:[\w-]+\.md|constellations\.template\.html|lab\.(?:html|css|js))|"
+    r"\.githooks/pre-(?:commit|push)|docs/(?:[\w-]+\.md|constellations\.template\.html|lab\.(?:html|css|js)|lab-mic\.js)|"
     r"scripts/[\w-]+\.(?:py|sh)|tests/[\w-]+\.py)"
 )
 LOCAL_PATH = re.compile(r"(?:/(?:Users|home)/[^/\s]+/|[A-Za-z]:[\\/]Users[\\/])")

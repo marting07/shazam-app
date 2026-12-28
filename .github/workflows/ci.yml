@@ -47,5 +47,6 @@ jobs:
         run: |
           python -m unittest discover -s tests
           node --check docs/lab.js
+          node --check docs/lab-mic.js
           python build_db.py --music-dir music_db --output "$RUNNER_TEMP/demo.pkl"
           python evaluate_dataset.py --music-dir music_db --db-path "$RUNNER_TEMP/demo.pkl" --strict-coverage --require-all-correct

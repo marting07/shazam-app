@@ -1,4 +1,4 @@
-"""Loopback-only interactive laboratory. No uploads, filesystem API or persistence."""
+"""Loopback-only interactive laboratory. No filesystem API or persistence."""
 
 import argparse
 from dataclasses import asdict, replace
@@ -9,12 +9,14 @@ from typing import Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
 from lab_calibration import calibrate, calibration_tracks
+from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
 
@@ -66,13 +68,17 @@ class CalibrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None):
+def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
+               live_catalog=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     host = f"127.0.0.1:{port}"
     lock = Lock()
     calibration_lock = Lock()
+    live_lock = Lock()
+    if live_catalog is None:
+        live_catalog = LiveCatalog([("WAV", clip, 0)])
     tracks_for_trials = calibration_tracks(calibration_dir)
 
     @app.middleware("http")
@@ -83,10 +89,16 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
                 headers.get("sec-fetch-site") == "cross-site"):
             return JSONResponse({"error": "Origen no permitido"}, status_code=403)
         if request.method == "POST":
+            pcm = request.url.path == "/api/live"
+            if pcm and headers.get("origin") != "http://" + host:
+                return JSONResponse({"error": "Origen requerido"}, status_code=403)
+            maximum = MAX_SAMPLES * 2 if pcm else 4096
             length = headers.get("content-length", "")
-            if not length.isdigit() or len(length) > 4 or int(length) > 4096 or "transfer-encoding" in headers:
+            if (not length.isascii() or not length.isdigit() or len(length) > len(str(maximum))
+                    or int(length) > maximum or "transfer-encoding" in headers):
                 return JSONResponse({"error": "Tamaño no permitido"}, status_code=413)
-            if headers.get("content-type") != "application/json" or headers.get("x-lab") != "1":
+            mime = "application/octet-stream" if pcm else "application/json"
+            if headers.get("content-type") != mime or headers.get("x-lab") != "1":
                 return JSONResponse({"error": "Petición no permitida"}, status_code=403)
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
@@ -95,6 +107,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
             "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
         )
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "microphone=(self), camera=()"
         return response
 
     @app.get("/")
@@ -108,6 +121,39 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     @app.get("/lab.js")
     def javascript():
         return FileResponse(ASSETS / "lab.js", media_type="text/javascript")
+
+    @app.get("/lab-mic.js")
+    def worklet():
+        return FileResponse(ASSETS / "lab-mic.js", media_type="text/javascript")
+
+    @app.get("/api/live")
+    def live_info():
+        return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
+                    rate=SOURCE_RATE, hop=fp.FINGERPRINT_HOP_LENGTH, size=fp.FINGERPRINT_WINDOW_SIZE)
+
+    async def analyze(query):
+        if not live_lock.acquire(blocking=False):
+            return JSONResponse({"error": "Análisis ocupado"}, status_code=429)
+        try:
+            return await run_in_threadpool(live_catalog.analyze, query)
+        except ValueError:
+            return JSONResponse({"error": "Límite de análisis excedido"}, status_code=422)
+        finally:
+            live_lock.release()
+
+    @app.post("/api/live")
+    async def microphone(request: Request):
+        try:
+            query = pcm_samples(await request.body())
+        except ValueError:
+            return JSONResponse({"error": "PCM no válido"}, status_code=400)
+        return await analyze(query)
+
+    @app.post("/api/live/demo")
+    async def demo(steps: int):
+        if not 1 <= steps <= len(live_catalog.demo)//STEP:
+            return JSONResponse({"error": "Duración no válida"}, status_code=400)
+        return await analyze(live_catalog.demo[:steps*STEP])
 
     @app.get("/api/defaults")
     def defaults():
@@ -183,6 +229,7 @@ def main():
     if len(paths) > 3:
         parser.error("Use at most three comparison tracks")
     alternatives = []
+    live_tracks = [(args.wav.stem, *reference_slice(audio, start))]
     seen = {args.wav.resolve()}
     for path in paths:
         if path.resolve() in seen:
@@ -192,6 +239,7 @@ def main():
         if len(other) < SOURCE_RATE or not np.isfinite(other[:3*SOURCE_RATE]).all():
             parser.error("Comparison tracks need at least one second and finite samples")
         alternatives.append((path.stem, other[:3*SOURCE_RATE].copy()))
+        live_tracks.append((path.stem, *reference_slice(other)))
         del other
     left = max(0, min(start-SOURCE_RATE, len(audio)-3*SOURCE_RATE))
     excerpt = audio[left:left+3*SOURCE_RATE].copy()
@@ -200,10 +248,11 @@ def main():
     try:
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
-                         offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir)
+                         offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,
+                         live_catalog=LiveCatalog(live_tracks, start))
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    del audio
+    del audio, live_tracks
     uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False,
                 access_log=False, limit_concurrency=12, ws="none")
 

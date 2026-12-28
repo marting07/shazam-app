@@ -2,8 +2,9 @@
 
 Sigue el [arranque local](../README.md#interactive-lab-optional). La interfaz
 envía parámetros a FastAPI y dibuja el resultado calculado en Python. No usa
-servicios externos, micrófono ni carga de archivos desde el navegador. La consulta
-dura un segundo. Se conservan hasta tres segundos por pista en memoria. Para
+servicios externos ni carga de archivos desde el navegador. Solo la fase 08
+ofrece micrófono. En las fases 01 a 06 la consulta dura un segundo y el índice
+usa hasta tres segundos por pista en memoria. Para
 cambiar de pista, detén el servidor y arráncalo con otro `--wav`. Usa `--port`
 si el puerto predeterminado está ocupado.
 
@@ -141,6 +142,35 @@ al umbral; sin votos se rechaza. El desempate de pista sigue al motor original.
 Cada pista se consulta cuatro veces. Ni las 48 consultas de prueba son
 independientes ni un catálogo de seis pistas representa la base completa.
 No se modifica el umbral de la aplicación.
+
+## 08 · Reconocimiento en vivo
+
+Abre [En vivo](http://127.0.0.1:8765/#listen). Prueba primero **Demo sin
+micrófono**. No reproduce el WAV: analiza desde `--start` en pasos de medio
+segundo hasta completar cinco segundos o agotar los bloques disponibles.
+Después reproduce una de las pistas de la tabla en un altavoz, pulsa
+**Iniciar micrófono** y concede permiso. **Detener** corta la captura;
+**Limpiar** retira la última visualización. Al ocultar la pestaña se detiene.
+Si el navegador no permite AudioWorklet a 44 100 Hz, usa la demo.
+
+El índice de esta fase usa el motor original y un máximo de 30 segundos por
+archivo. El tramo de `--wav` comienza en `--start` o antes si no quedan 30 s.
+Cada `--compare` comienza en cero. El índice no usa `--calibration-dir`, la
+base de la app ni los ajustes de las fases anteriores.
+
+El navegador envía al servidor local PCM16 mono a 44 100 Hz. Cada actualización
+recalcula la consulta desde cero con todo lo oído: no suma resultados de
+ventanas solapadas. Si una petición sigue en curso se usa el corte más reciente
+al terminar. Cambiar el borde final puede cambiar los picos y sus pares, así
+que los votos no siempre crecen. La constelación resalta los últimos 500 ms y
+ajusta el eje vertical. Si hay más de 3000 picos se dibuja una muestra.
+
+El histograma cuenta los votos por desfase de la pista líder. El máximo es
+su puntuación. El inicio estimado suma al inicio del tramo el desfase en
+saltos multiplicado por `512 / 44100`. Se muestran los empates y se conserva
+el umbral de 5 votos de la app. Una pista no indexada puede superarlo.
+Para acotar el trabajo, se rechazan referencias con más de 75 000 picos y
+consultas que superen 25 000 picos o un millón de votos.
 
 ## Referencia
 

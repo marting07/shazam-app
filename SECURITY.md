@@ -90,9 +90,18 @@ correcto de `verify` emitido por GitHub Actions.
   confianza. Los extractos e índice se mantienen en memoria. La calibración
   opcional lee 24 WAV al arrancar desde un directorio local de confianza
   indicado por consola. Su endpoint solo admite un objeto vacío y devuelve
-  recuentos agregados, sin rutas ni audio. El servidor
-  solo sirve los tres archivos de interfaz `docs/lab.html`, `docs/lab.js` y
-  `docs/lab.css`. No guardes resultados ni datos de audio en esas rutas.
+  recuentos agregados, sin rutas ni audio. El servidor solo sirve cuatro
+  archivos de interfaz: `docs/lab.html`, `docs/lab.js`, `docs/lab.css` y el
+  procesador de audio `docs/lab-mic.js`. No guardes resultados ni datos de
+  audio en esas rutas.
+- La fase 08 pide permiso al navegador únicamente al iniciar la captura.
+  Envía fragmentos acumulativos PCM16 por HTTP a `127.0.0.1`. Solo
+  `POST /api/live` admite audio, en bloques de medio segundo (máximo
+  441 000 bytes por petición) y exige el origen local exacto. Los otros POST
+  siguen limitados a 4096 bytes JSON. No se persiste la grabación. Detener
+  o salir corta el flujo; una solicitud ya enviada puede terminar de procesarse.
+  Los resultados derivados permanecen visibles hasta limpiarlos o cerrar la página.
+  No captures audio de terceros sin su consentimiento.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).

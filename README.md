@@ -37,6 +37,14 @@ Choose **WAV local**, then **Votos → Final**. Exclude the source in
 production databases or estimate catalog-wide accuracy. The original app and
 offline viewer do not need the optional packages.
 
+Open [En vivo](http://127.0.0.1:8765/#listen) for the separate live catalog.
+It indexes up to 30 seconds each of the startup WAV and comparison tracks, not
+the calibration directory. **Demo sin micrófono** analyzes the selected WAV
+without playback or capture. **Iniciar micrófono** requests browser permission
+and sends up to five seconds of mono PCM to the loopback server for in-memory
+analysis. Stop at any time or hide the tab. Use a browser with AudioWorklet
+support. Keep the server local; never expose it through a tunnel.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

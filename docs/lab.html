@@ -19,7 +19,7 @@
   <nav id="links" aria-label="Secciones">
    <a href="#signal">Señal</a><a href="#peaks">Constelación</a><a href="#pairs">Huellas</a>
    <a href="#index">Índice</a><a href="#recognition">Votos</a>
-   <a href="#stress">Ruido</a><a href="#confidence">ROC</a>
+   <a href="#stress">Ruido</a><a href="#confidence">ROC</a><a href="#listen">En vivo</a>
    <a class="outline" href="https://github.com/marting07/shazam-app">GitHub　↗</a>
   </nav>
  </div></header>
@@ -42,6 +42,7 @@
    </select></label>
    <span id="state" role="status">Conectando…</span>
    <button id="reset">Restablecer</button>
+   <button id="micEmergency" hidden>Detener micrófono</button>
   </div></div>
   <section id="signal"><div class="wrap">
    <div class="tag">01　/　Procesamiento digital</div>
@@ -201,6 +202,38 @@
     <table><thead><tr><th>Señal/ruido</th><th>ID correcta</th><th>Falso positivo</th><th>Falso negativo</th></tr></thead><tbody id="conditions"></tbody></table>
     <p class="note">Son cuatro versiones de cada pista, no muestras independientes. Esta prueba pequeña no estima el rendimiento del catálogo completo ni modifica el umbral de la app.</p>
    </div>
+  </div></section>
+  <section id="listen"><div class="wrap">
+   <div class="tag">08　/　Reconocimiento en vivo</div>
+   <h2>Cinco segundos <em>para escuchar.</em></h2>
+   <p>Acerca una pista al micrófono o prueba el WAV de referencia sin grabar. Cada medio segundo, el motor original vuelve a analizar lo escuchado desde el inicio. Los ajustes de arriba no intervienen.</p>
+   <div class="choices">
+    <button class="primary" id="micStart" disabled>Iniciar micrófono</button>
+    <button id="micDemo" disabled>Demo sin micrófono</button>
+    <button id="micStop" disabled>Detener</button>
+    <button id="micClear" disabled>Limpiar</button>
+   </div>
+   <p class="note">Solo con tu permiso. El audio del micrófono se envía a este servidor local en memoria, sin guardar archivos. La captura se detiene a los 5 s o al ocultar la pestaña.</p>
+   <div class="row" id="micLine">
+    <span id="micState" role="status">Preparando catálogo…</span>
+    <output id="micTime">0 / 5 s</output>
+   </div>
+   <progress id="micProgress" value="0" max="5" aria-label="Segundos capturados"></progress>
+   <div class="charts">
+    <div><h3>Constelación en vivo</h3>
+     <canvas id="micMap" aria-label="Picos de frecuencia en hercios frente a segundos de consulta"></canvas>
+     <div class="legend" id="micLegend"><span>Último medio segundo</span><span>Antes</span></div>
+    </div>
+    <div><h3>Desfase del líder × votos</h3>
+     <canvas id="micHist" aria-label="Votos por desfase en segundos para la pista líder"></canvas>
+     <small id="micOffset"></small>
+    </div>
+   </div>
+   <div class="metrics" id="micMetrics"></div>
+   <p id="micResult"></p>
+   <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
+   <p class="note" id="micNote"></p>
+   <p class="note">Solo se comparan los tramos de esta tabla. El umbral de la app es de 5 votos, no una garantía de identidad. Prueba una canción ausente y compara los máximos.</p>
   </div></section>
   <section id="comparison"><div class="wrap">
    <div class="tag">Control　/　MiniShazam v2</div>
