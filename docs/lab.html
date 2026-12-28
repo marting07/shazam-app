@@ -233,6 +233,7 @@
    </div>
    <div class="metrics" id="micMetrics"></div>
    <p id="micResult"></p>
+   <a class="traceLink" href="#adaptive" id="toAdaptive" hidden>Ver decisión adaptativa ↓</a>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
    <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
@@ -351,6 +352,41 @@
     <p class="note" id="fieldMethod"></p>
     <p class="note">Los fragmentos se eligen sin filtrar por volumen. Si la señal es silencio digital, la mezcla proporcional de ruido o voz también queda en silencio.</p>
     <p class="note">Los intervalos de Wilson describen cada tasa, no la diferencia entre reglas. Las seis versiones de cada pista no son observaciones independientes. Las simulaciones no sustituyen una prueba con micrófono físico.</p>
+   </div>
+  </div></section>
+  <section id="adaptive"><div class="wrap">
+   <div class="tag">12　/　Reconocimiento adaptativo</div>
+   <h2>Cuando cambia <em>la velocidad.</em></h2>
+   <p id="adaptiveIntro">Genera el informe con lab_adaptive.py y añade --adaptive-report al arranque del laboratorio.</p>
+   <div id="adaptiveBody" hidden>
+    <div class="fieldGrid" id="warp" hidden>
+     <div>
+      <canvas id="warpMap" aria-label="Predicción de los picos de la demo frente a los medidos al acelerar un 2 %"></canvas>
+      <div class="legend"><span>Predicción</span><span>Con vecino</span><span>Medición +2 %</span></div>
+     </div>
+     <div class="controls">
+      <label>Velocidad prevista <output id="warpValue"></output><input id="warpRate" type="range" min="-4" max="4" step="0.5" value="0"></label>
+      <label>Tolerancia temporal <output id="warpTimeValue"></output><input id="warpTime" type="range" min="0" max="5" value="1"></label>
+      <label>Tolerancia de frecuencia <output id="warpFreqValue"></output><input id="warpFreq" type="range" min="0" max="5" value="1"></label>
+      <p id="warpCount" role="status"></p>
+      <p class="note">Mueve la velocidad a +2 %. Un vecino puede contar para varias predicciones. Estos controles no cambian las decisiones.</p>
+     </div>
+    </div>
+    <h3>Una consulta, hasta tres intentos</h3>
+    <div class="choices">
+     <button id="speedDemo" class="primary" hidden>Probar demo a +2 %</button>
+     <a class="traceLink" href="#listen">Demo o micrófono ↑</a>
+    </div>
+    <p id="adaptiveState" role="status"></p>
+    <table id="trials" hidden><thead><tr><th>Hipótesis</th><th>Líder</th><th>Máximo</th><th>Segundo</th><th>Concentración</th></tr></thead><tbody id="trialRows"></tbody></table>
+    <p class="note" id="adaptiveRule"></p>
+    <h3>Prueba con pistas nuevas</h3>
+    <p id="adaptiveMethod"></p>
+    <label>Métrica <select id="adaptiveMetric">
+     <option value="correct">ID correcta</option><option value="falseAccept">Falso positivo</option>
+     <option value="wrong">ID errónea</option><option value="missed">Rechazo de conocida</option>
+    </select></label>
+    <table><thead><tr><th>Condición</th><th>Original</th><th>Experimental</th><th>Adaptativa</th></tr></thead><tbody id="adaptiveRows"></tbody></table>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">

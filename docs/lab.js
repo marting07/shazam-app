@@ -706,7 +706,8 @@ function drawField(){
 }
 function initField(){
  if(liveInfo.demos?.length>1){
-  el('demoMode').hidden=el('fieldTry').hidden=false;
+  el('demoMode').hidden=false;
+  el('fieldTry').hidden=!Object.keys(fieldCases).every(k=>liveInfo.demos.includes(k));
   for(const key of liveInfo.demos)el('demoCase').add(new Option(fieldCases[key][0],key));
  }
  const r=liveInfo.robustness;
@@ -728,6 +729,67 @@ function initField(){
   drawField();
  };
  drawField();
+}
+function drawWarp(){
+ if(!liveInfo?.demoPeaks?.speed||el('warp').hidden)return;
+ const {demoPeaks:{clean,speed},rate,size,hop}=liveInfo;
+ const percent=el('warpRate').valueAsNumber,factor=1+percent/100;
+ const dt=el('warpTime').valueAsNumber,df=el('warpFreq').valueAsNumber;
+ const seconds=hop/rate,hz=rate/size;
+ el('warpValue').textContent=fmt(percent)+' %';
+ el('warpTimeValue').textContent='±'+fmt(1000*dt*seconds)+' ms';
+ el('warpFreqValue').textContent='±'+fmt(df*hz)+' Hz';
+ const ceiling=Math.max(1000,...clean.map(([,f])=>f*hz*1.05),...speed.map(([,f])=>f*hz));
+ const map=axes('warpMap',5,0,ceiling,'s','Hz');
+ for(const [t,f] of speed)map.dot(map.x(t*seconds),map.y(f*hz),blue,1.4);
+ let hits=0,visible=0;
+ for(const [t,f] of clean){
+  const time=t/factor,bin=f*factor;
+  if(time*seconds>5||bin>size/2)continue;
+  visible++;
+  const hit=speed.some(([a,b])=>Math.abs(a-Math.round(time))<=dt&&Math.abs(b-Math.round(bin))<=df);
+  if(hit)hits++;
+  map.dot(map.x(time*seconds),map.y(bin*hz),hit?mint:coral,2.6);
+ }
+ el('warpCount').textContent=hits+' de '+visible+' picos previstos tienen un vecino entre los picos mostrados.';
+}
+function initAdaptive(){
+ const r=liveInfo.adaptive;
+ if(!r)return;
+ el('adaptiveBody').hidden=el('toAdaptive').hidden=false;
+ el('adaptiveIntro').textContent='Al reproducir a velocidad relativa v, un pico en (t, f) se desplaza hacia (t / v, f × v). Cambian las dos frecuencias y el intervalo que forman cada huella.';
+ if(liveInfo.demoPeaks.speed){
+  el('warp').hidden=el('speedDemo').hidden=false;
+  for(const key of ['warpRate','warpTime','warpFreq'])el(key).oninput=drawWarp;
+  el('speedDemo').onclick=()=>startLive(true,'speed');
+  drawWarp();
+ }
+ el('adaptiveRule').textContent='Sin corregir: 5 votos, '+fmt(r.margin)+' % de ventaja y '+fmt(r.concentration)+
+  ' % de concentración, o 40 votos, 50 % y 0.5 %. Si hay votos pero no basta, se invierten dos velocidades posibles (−2 % y +2 %). Solo se acepta una única corrección con 40 votos, 50 % de ventaja y 1 % de concentración. Se usa el catálogo completo, sin los filtros anteriores.';
+ el('adaptiveMethod').textContent=fmt(r.size)+' conocidas y '+fmt(r.size)+' ausentes por ID. Seis versiones por pista, semilla '+r.seed+'. Son recuentos de una muestra, no una estimación del catálogo completo.';
+ const select=el('adaptiveMetric');
+ select.onchange=()=>el('adaptiveRows').replaceChildren(...Object.entries(fieldCases).map(([key,[label]])=>
+  tableRow([label,...r.outcomes[key].map(row=>row[select.value]+' / '+r.size)])));
+ select.onchange();
+}
+function showAdaptive(data){
+ if(!liveInfo.adaptive)return;
+ el('trials').hidden=!data?.trials;
+ const state=el('adaptiveState');
+ if(!data?.trials){
+  el('trialRows').replaceChildren();
+  state.textContent=data?.error||'Completa cinco segundos en la fase 08 para ver los intentos.';
+  return;
+ }
+ const winner=data.trials.find(t=>t.percent===data.selected);
+ const label=p=>(p>0?'+':'')+p+' %';
+ state.textContent=winner?'Aceptar '+winner.leader+' · hipótesis '+label(winner.percent)+'.':
+  'Rechazar: no hay una única hipótesis con evidencia suficiente.';
+ el('trialRows').replaceChildren(...data.trials.map(t=>{
+  const row=tableRow([label(t.percent),t.leader??'Sin votos',fmt(t.score),fmt(t.second),
+   t.votes?fmt(100*t.score/t.votes)+' %':'Sin votos']);
+  row.classList.toggle('active',t===winner);return row;
+ }));
 }
 function drawCatalog(){
  if(!catalogReport)return;
@@ -838,8 +900,10 @@ function stopLive(message){
  }
  el('micStart').disabled=el('micDemo').disabled=false;
  el('demoCase').disabled=false;
+ el('speedDemo').disabled=false;
  el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
  if(!liveFrame?.catalog)showCatalog(null);
+ if(liveInfo.adaptive&&!liveFrame?.adaptive)showAdaptive({error:message});
  el('micStop').disabled=true;el('micClear').disabled=false;
  el('micState').textContent=message;
 }
@@ -859,6 +923,7 @@ async function sendLive(session){
   liveResults(data,n===session.total);
   if(data.catalog){
    showCatalog(data.catalog);
+   showAdaptive(data.adaptive||{error:data.catalog.error});
    if(session.demo)el('catalogStatus').textContent+=' Demo: '+fieldCases[session.condition][0]+'.';
   }
   session.busy=false;
@@ -886,6 +951,7 @@ function clearLive(){
  el('micState').textContent='Micrófono apagado.';el('micClear').disabled=true;
  liveResults(null);
  showCatalog(null);
+ showAdaptive(null);
 }
 async function startLive(demo,condition='clean'){
  if(capture||document.hidden)return;
@@ -893,6 +959,8 @@ async function startLive(demo,condition='clean'){
  const s={demo,condition,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
  capture=s;
  el('demoCase').disabled=true;
+ el('speedDemo').disabled=true;
+ if(liveInfo.adaptive)el('adaptiveState').textContent='Analizando la consulta de la fase 08…';
  el('judgeDemo').disabled=el('catalogDemo').disabled=true;
  el('judgeStatus').textContent='Procesando la consulta…';
  if(liveInfo.catalogSize)el('catalogStatus').textContent='Esperando el último corte de la fase 08…';
@@ -936,6 +1004,7 @@ async function initLive(){
   liveInfo=await response.json();
   initJudge();
   initField();
+  initAdaptive();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
@@ -1003,6 +1072,7 @@ function init(data){
    drawLive();
    drawCatalog();
    drawField();
+   drawWarp();
   },80);
  });
  setLayer('both');sync();

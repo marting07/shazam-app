@@ -44,6 +44,11 @@ def mp3_roundtrip(audio):
     return samples[delay:delay+len(audio)]
 
 
+def accelerate(audio):
+    speed = signal.resample_poly(audio, 50, 51)
+    return np.pad(speed, (0, LENGTH-len(speed)))
+
+
 def variants(audio, speech, seed):
     if audio.shape != (LENGTH,) or speech.ndim != 1 or len(speech) < LENGTH:
         raise ValueError("Expected a five-second mono query and at least five seconds of voice")
@@ -52,11 +57,10 @@ def variants(audio, speech, seed):
                            rng.standard_normal(LENGTH))
     offset = rng.integers(0, len(speech)-LENGTH+1)
     distant = degrade(audio, Settings(reverb=85, cutoff=3500))/4
-    speed = signal.resample_poly(audio, 50, 51)
     return dict(clean=audio, ambient=mix(audio, noise, 10),
                 speech=mix(audio, speech[offset:offset+LENGTH], 5),
                 mp3=mp3_roundtrip(audio), distance=mix(distant, noise, 10),
-                speed=np.pad(speed, (0, LENGTH-len(speed))))
+                speed=accelerate(audio))
 
 
 def paired_search(catalog, queries, expected):
