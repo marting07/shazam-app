@@ -573,6 +573,160 @@ async function runCalibration(){
   el('calStatus').textContent=e.message==='422'?'Límite de cálculo excedido. Prueba otras pistas.':'No se pudo calibrar. Inténtalo de nuevo.';
  }
 }
+let liveInfo,liveFrame,capture;
+function drawLive(){
+ if(!liveInfo)return;
+ const {rate,hop,size,tracks}=liveInfo,r=liveFrame,seconds=t=>t*hop/rate;
+ const highest=r?.peaks.reduce((max,[,f])=>Math.max(max,f*rate/size),0)||0;
+ const ceiling=highest?Math.min(rate/2,Math.ceil((highest+100)/2000)*2000):rate/2;
+ const map=axes('micMap',5,0,ceiling,'s','Hz');
+ const leader=tracks[r?.leader],best=r?.scores[r.leader]||0;
+ const chart=axes('micHist',leader?Math.ceil(leader.end-leader.start):30,0,Math.max(4,best),'s','Votos',-5);
+ if(!r)return;
+ for(const [t,f] of r.peaks){
+  const time=Math.min(seconds(t),r.seconds);
+  map.dot(map.x(time),map.y(f*rate/size),time>r.seconds-.5?coral:blue,1.7);
+ }
+ for(const [delta,n] of r.histogram){
+  const win=delta===r.offset;
+  chart.g.fillStyle=win?coral:blue;
+  chart.g.fillRect(chart.x(seconds(delta))-(win?2:1),chart.y(n),win?4:2,chart.y(0)-chart.y(n));
+ }
+}
+function liveResults(frame,final=false){
+ liveFrame=frame;
+ const {tracks,hop,rate}=liveInfo;
+ const best=frame?.scores[frame.leader]||0,leader=tracks[frame?.leader];
+ el('micTracks').replaceChildren(...tracks.map(({name,start,end},i)=>{
+  const row=tableRow([name,fmt(start)+' a '+fmt(end)+' s',frame?fmt(frame.scores[i]):'Sin datos']);
+  row.classList.toggle('active',i===frame?.leader);
+  return row;
+ }));
+ metrics('micMetrics',[['Picos',fmt(frame?.peakCount||0)],['Huellas',fmt(frame?.pairs||0)],['Votos alineados',fmt(best)]]);
+ el('micOffset').textContent=leader?'Inicio estimado en '+leader.name+': '+fmt(leader.start+frame.offset*hop/rate)+' s.':'Sin desfase todavía.';
+ el('micNote').textContent=frame&&frame.peaks.length<frame.peakCount?
+  'Se dibujan '+fmt(frame.peaks.length)+' picos. La búsqueda usa todos.':'';
+ let verdict='Esperando señal.';
+ if(frame){
+  const tie=frame.scores.filter(n=>n===best).length>1;
+  verdict=(final?'Final':'Provisional')+' · '+fmt(frame.seconds)+' s · '+
+   (best<5?'Sin coincidencia suficiente.':tie?'Empate entre pistas.':'Candidata: '+leader.name+' con '+fmt(best)+' votos.');
+ }
+ el('micResult').textContent=verdict;
+ drawLive();
+}
+function releaseMic(session){
+ clearTimeout(session.timeout);
+ clearInterval(session.tick);
+ session.stream?.getTracks().forEach(track=>track.stop());
+ if(session.node){session.node.port.onmessage=null;session.node.disconnect()}
+ if(session.context?.state!=='closed')session.context?.close().catch(()=>{});
+ session.context=null;
+ el('micEmergency').hidden=true;
+ el('micLine').classList.remove('recording');
+}
+function stopLive(message){
+ if(capture){
+  const session=capture;capture=null;
+  session.controller.abort();releaseMic(session);
+  session.pcm?.fill(0);
+ }
+ el('micStart').disabled=el('micDemo').disabled=false;
+ el('micStop').disabled=true;el('micClear').disabled=false;
+ el('micState').textContent=message;
+}
+async function sendLive(session){
+ if(session.busy||capture!==session)return;
+ const n=session.steps;
+ session.busy=true;
+ try{
+  const body=session.demo?'{}':session.pcm.slice(0,n*liveInfo.rate/2);
+  const response=await fetch(session.demo?'/api/live/demo?steps='+n:'/api/live',{
+   method:'POST',signal:session.controller.signal,body,
+   headers:{'X-Lab':'1','Content-Type':session.demo?'application/json':'application/octet-stream'}
+  });
+  if(!response.ok)throw Error(response.status);
+  const data=await response.json();
+  if(capture!==session)return;
+  liveResults(data,n===session.total);
+  session.busy=false;
+  if(n===session.total)stopLive(session.demo?'Demo terminada.':'Micrófono apagado. Análisis terminado.');
+  else if(n<session.steps)sendLive(session);
+ }catch(e){
+  if(capture===session)stopLive(e.message==='422'?'Límite de picos o votos excedido.':'No se pudo analizar. Vuelve a intentarlo.');
+ }
+}
+function receiveBlock(session,block){
+ if(capture!==session||session.steps>=session.total)return;
+ if(!session.demo)session.pcm.set(block,session.steps*liveInfo.rate/2);
+ session.steps++;
+ el('micProgress').value=session.steps/2;
+ el('micTime').textContent=fmt(session.steps/2)+' / '+fmt(session.total/2)+' s';
+ if(session.steps===session.total){
+  releaseMic(session);
+  el('micState').textContent='Captura terminada. Calculando resultado…';
+ }
+ sendLive(session);
+}
+function clearLive(){
+ el('micTime').textContent='0 / 5 s';el('micProgress').value=0;
+ el('micState').textContent='Micrófono apagado.';el('micClear').disabled=true;
+ liveResults(null);
+}
+async function startLive(demo){
+ if(capture||document.hidden)return;
+ clearLive();
+ const s={demo,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
+ capture=s;
+ el('micStart').disabled=el('micDemo').disabled=true;el('micStop').disabled=false;
+ if(demo){
+  el('micState').textContent='Demo con '+liveInfo.tracks[0].name+' · micrófono apagado';
+  s.tick=setInterval(()=>receiveBlock(s),500);
+  return;
+ }
+ el('micState').textContent='Esperando permiso del navegador…';
+ try{
+  s.context=new AudioContext({sampleRate:liveInfo.rate});
+  await s.context.resume();
+  if(capture!==s)return;
+  if(s.context.sampleRate!==liveInfo.rate)throw Error('rate');
+  await s.context.audioWorklet.addModule('/lab-mic.js');
+  if(capture!==s)return;
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{
+   channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false
+  }});
+  if(capture!==s){stream.getTracks().forEach(t=>t.stop());return}
+  s.stream=stream;s.pcm=new Int16Array(5*liveInfo.rate);
+  el('micEmergency').hidden=false;
+  stream.getAudioTracks()[0].onended=()=>{if(capture===s)stopLive('Se desconectó el micrófono.')};
+  s.node=new AudioWorkletNode(s.context,'lab-mic',{channelCount:1,channelCountMode:'explicit'});
+  s.node.port.onmessage=e=>receiveBlock(s,e.data);
+  s.source=s.context.createMediaStreamSource(stream);
+  s.source.connect(s.node).connect(s.context.destination);
+  s.timeout=setTimeout(()=>{if(capture===s)stopLive('Captura interrumpida. Comprueba el dispositivo.')},7500);
+  el('micState').textContent='Micrófono activo · escuchando';
+  el('micLine').classList.add('recording');
+ }catch(e){
+  if(capture===s)stopLive(e.name==='NotAllowedError'?'Permiso denegado. Puedes usar la demo.':'Micrófono no disponible. Prueba la demo.');
+ }
+}
+async function initLive(){
+ try{
+  const response=await fetch('/api/live');
+  if(!response.ok)throw Error(response.status);
+  liveInfo=await response.json();
+  clearLive();
+  el('micStart').disabled=el('micDemo').disabled=false;
+  el('micStart').onclick=()=>startLive(false);
+  el('micDemo').onclick=()=>startLive(true);
+  el('micStop').onclick=()=>stopLive('Detenido. Se conserva el último análisis.');
+  el('micEmergency').onclick=el('micStop').onclick;
+  el('micClear').onclick=clearLive;
+  const leave=()=>{if(capture)stopLive('Detenido al salir de la pestaña.')};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
+  window.addEventListener('pagehide',leave);
+ }catch(e){el('micState').textContent='Catálogo no disponible. Reinicia el servidor.'}
+}
 function render(){
  const p=shown,{reference:r,summary:s,stats,peaks}=result;
  el('live').textContent=fmt(p.rate)+' Hz · '+fmt(p.size*p.padding)+' FFT · '+fmt(peaks.length)+' picos';
@@ -598,7 +752,7 @@ function setLayer(value){
 }
 function init(data){
  initReplay();
- initStress();el('calibrate').onclick=runCalibration;
+ initStress();initLive();el('calibrate').onclick=runCalibration;
  defaults=data;cfg={...data};buildControls();
  el('source').oninput=e=>change('source',e.target.value);
  for(const b of el('presets').children)b.onclick=()=>{
@@ -621,6 +775,7 @@ function init(data){
   clearTimeout(resize);resize=setTimeout(()=>{
    if(result){ribbon();plots();drawMap('stars');drawMap('zone');drawReplay();drawStress()}
    if(report)drawDecision();
+   drawLive();
   },80);
  });
  setLayer('both');sync();

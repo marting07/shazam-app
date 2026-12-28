@@ -69,9 +69,9 @@ class PublicationTests(unittest.TestCase):
         self.assertFalse(policy.PUBLIC.fullmatch(".github/workflows/other.yml"))
 
     def test_only_lab_assets_are_allowed_and_cannot_replace_shell_with_trace(self):
-        for name in ("docs/lab.html", "docs/lab.js", "docs/lab.css", "requirements-lab.txt"):
+        for name in ("docs/lab.html", "docs/lab.js", "docs/lab-mic.js", "docs/lab.css", "requirements-lab.txt"):
             self.assertTrue(policy.PUBLIC.fullmatch(name))
-        for name in ("docs/lab-preview.html", "docs/other.js", "requirements-local.txt"):
+        for name in ("docs/lab-preview.html", "docs/other.js", "docs/lab-mic-dev.js", "requirements-local.txt"):
             self.assertFalse(policy.PUBLIC.fullmatch(name))
         path = Path("docs/lab.html")
         (self.root / path).parent.mkdir()
