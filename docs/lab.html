@@ -210,6 +210,7 @@
    <p>Acerca una pista al micrófono o prueba el WAV de referencia sin grabar. Cada medio segundo, el motor original vuelve a analizar lo escuchado desde el inicio. Los ajustes de arriba no intervienen.</p>
    <div class="choices">
     <button class="primary" id="micStart" disabled>Iniciar micrófono</button>
+    <label id="demoMode" hidden>Condición de la demo <select id="demoCase"></select></label>
     <button id="micDemo" disabled>Demo sin micrófono</button>
     <button id="micStop" disabled>Detener</button>
     <button id="micClear" disabled>Limpiar</button>
@@ -245,6 +246,7 @@
     <button id="catalogDemo" class="primary" disabled>Probar demo</button>
     <a class="traceLink" href="#listen">Ir al micrófono ↑</a>
     <a class="traceLink" href="#discrimination">Comparar decisiones ↓</a>
+    <a class="traceLink" href="#robustness">Robustez acústica ↓</a>
    </div>
    <div id="catalogReport" hidden>
     <div class="row" id="catalogControls">
@@ -275,6 +277,7 @@
    <div class="choices">
     <button id="judgeDemo" class="primary" disabled>Analizar demo</button>
     <a class="traceLink" href="#catalog">Cambiar candidatos ↑</a>
+    <a class="traceLink" href="#robustness">Comprobar robustez ↓</a>
    </div>
    <p class="note" id="judgeStatus" role="status"></p>
    <div id="judgePanel" hidden>
@@ -311,6 +314,43 @@
     <p class="note" id="overlapInfo"></p>
     <div id="overlapMetrics" class="metrics"></div>
     <p class="note">La similitud coseno compara muestras alineadas, no huellas. Cerca de 1 indica ondas muy parecidas en esos cinco segundos. No prueba que ambas pistas completas sean idénticas.</p>
+   </div>
+  </div></section>
+  <section id="robustness"><div class="wrap">
+   <div class="tag">11　/　Robustez acústica</div>
+   <h2>La misma pista, <em>otro entorno.</em></h2>
+   <p id="fieldIntro">Para ver las mediciones, genera el informe con lab_robustness.py e inicia el servidor con --robustness-report.</p>
+   <p id="fieldTry" hidden><a class="traceLink" href="#listen">Probar estas condiciones en la demo individual ↑</a></p>
+   <div id="fieldReport" hidden>
+    <div class="row">
+     <div class="choices" id="fieldTabs" aria-label="Métrica de comparación">
+      <button data-key="correct" aria-pressed="true">ID correcta</button>
+      <button data-key="falseAccept" aria-pressed="false">Falso positivo</button>
+      <button data-key="missed" aria-pressed="false">Rechazo de conocida</button>
+      <button data-key="wrong" aria-pressed="false">ID errónea</button>
+     </div>
+     <div class="legend" id="fieldKey"><span>Original</span><span>Experimental</span></div>
+    </div>
+    <div class="fieldGrid">
+     <div>
+      <canvas id="fieldChart" aria-label="Porcentaje de consultas por condición y regla. Valores en la tabla siguiente."></canvas>
+      <p id="fieldDefinition" class="note"></p>
+     </div>
+     <div>
+      <label for="fieldCase">Examinar condición</label>
+      <select id="fieldCase"></select>
+      <p id="fieldEffect" class="note"></p>
+      <table><thead><tr><th>Regla</th><th>Tasa</th><th>IC 95 %</th></tr></thead><tbody id="fieldEstimate"></tbody></table>
+      <p class="note" role="status" id="fieldDelta"></p>
+     </div>
+    </div>
+    <details>
+     <summary>Ver recuentos por condición</summary>
+     <table><thead><tr><th>Condición</th><th>Original</th><th>Experimental</th></tr></thead><tbody id="fieldCounts"></tbody></table>
+    </details>
+    <p class="note" id="fieldMethod"></p>
+    <p class="note">Los fragmentos se eligen sin filtrar por volumen. Si la señal es silencio digital, la mezcla proporcional de ruido o voz también queda en silencio.</p>
+    <p class="note">Los intervalos de Wilson describen cada tasa, no la diferencia entre reglas. Las seis versiones de cada pista no son observaciones independientes. Las simulaciones no sustituyen una prueba con micrófono físico.</p>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">
