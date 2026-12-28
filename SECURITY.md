@@ -125,6 +125,12 @@ correcto de `verify` emitido por GitHub Actions.
   del estudio. El último corte puede provocar hasta dos búsquedas extra en
   memoria; detener el micrófono no interrumpe una búsqueda ya iniciada.
   Los registros de evaluación incluyen IDs, posiciones y decisiones.
+- La fase 13 guarda en local el plan de muestreo, metadatos, tiempos y
+  resultados por pista. Mantén todo el directorio bajo `data/results/`.
+  Reanuda únicamente tus propios estudios. La consola configura el único
+  informe agregado que puede releer `GET /api/scale` (máximo 64 KiB).
+  La etiqueta manual del micrófono se compara en la pestaña, sin enviarla
+  ni incorporarla al estudio. Usa **Limpiar** al terminar la captura.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).

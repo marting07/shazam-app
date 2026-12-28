@@ -177,7 +177,7 @@ class LabApiTests(unittest.TestCase):
         app = create_app(np.zeros(SOURCE_RATE, dtype=np.float32))
         self.assertEqual({route.path for route in app.routes},
                          {"/", "/lab.js", "/lab.css", "/lab-mic.js", "/api/defaults", "/api/experiment",
-                          "/api/calibration", "/api/live", "/api/live/demo"})
+                          "/api/calibration", "/api/live", "/api/live/demo", "/api/scale"})
         with self.assertRaises(ValueError):
             CalibrationRequest(path="audio.wav")
         valid = asdict(Settings())

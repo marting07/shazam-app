@@ -8,11 +8,32 @@ from scipy.io import wavfile
 
 from build_lab_catalog import build, pack, SHIFT, TIME_BITS
 import fingerprint as fp
-from lab_catalog import Catalog
+from lab_catalog import Catalog, WIDTH, ZERO
 from lab_live import LiveCatalog, RATE
 
 
 class CatalogTests(unittest.TestCase):
+    def test_directory_handles_duplicate_runs_crossing_pages_and_final_page(self):
+        catalog = Catalog.__new__(Catalog)
+        for n in (1, 2048, 4096, 4100):
+            catalog._blocks = None
+            keys = np.array([0, 2, 3, 3, 4, 6, 7], dtype=np.int64)
+            catalog.index = np.array([2, *([3]*n), 6], dtype=np.uint64) << SHIFT
+            lo, hi = catalog._bounds(keys)
+            np.testing.assert_array_equal(lo, catalog.index.searchsorted(keys.astype(np.uint64) << SHIFT))
+            np.testing.assert_array_equal(hi, catalog.index.searchsorted((keys+1).astype(np.uint64) << SHIFT))
+            np.testing.assert_array_equal(catalog._bounds(keys)[1], hi)
+
+    def test_vote_splits_one_run_and_skips_missing_keys_at_boundary(self):
+        catalog = Catalog.__new__(Catalog)
+        catalog.index = np.zeros(500001, dtype=np.uint64)
+        votes = np.zeros((1, WIDTH), dtype=np.int32)
+        catalog._vote(votes, np.array([0, 0, 0, 1]), np.array([500001, 0, 0, 2]),
+                      np.array([0, 1, 2, 3]))
+        self.assertEqual(votes[0, ZERO], 500001)
+        self.assertEqual(votes[0, ZERO-3], 1)
+        self.assertEqual(votes.sum(), 500002)
+
     def test_pack_matches_reference_including_repeats_and_bounds(self):
         peaks = np.array([[0, 2048], [0, 100], [0, 100], [200, 1], [201, 20], [201, 20]])
         expected = [(h << SHIFT) | (1023 << TIME_BITS) | t for h, t in fp._generate_hashes(peaks)]

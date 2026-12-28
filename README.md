@@ -129,6 +129,32 @@ server command. Leave five seconds after `--start`. The speed demo does not
 require `--demo-speech`. See the [guide](docs/lab.md#12--reconocimiento-adaptativo)
 for the decision thresholds, limitations and manual microphone check.
 
+### Scale study (optional)
+
+[Phase 13](http://127.0.0.1:8765/#scale) evaluates 100 new known and 100
+new absent IDs under ten conditions. Keep the earlier files, directories and
+reports unchanged. Use a new output directory and ffmpeg with libmp3lame and
+atempo in PATH. The full run can take hours.
+
+```bash
+python -u lab_scale.py --catalog data/db/lab_catalog_999_v1 \
+  --known data/subsets/fma_small_1000_wav --unknown data/public/fma_small \
+  --confidence data/results/confidence.json --robustness data/results/robustness.json \
+  --adaptive data/results/adaptive.json --speech data/results/voice.wav \
+  --per-class 100 --seed 1301 --output data/results/scale
+```
+
+Run only one writer per output directory. After an interruption, confirm that
+the process has stopped and repeat the command with `--resume`. The plan
+checks file IDs, sizes and timestamps, the voice input, catalog manifest,
+rule version and sampling settings. Keep the same code and tools throughout.
+Each completed track gets a checkpoint. `status.json` reports completed tracks,
+not process liveness. `report.json` updates after every balanced pair.
+
+Add `--scale-report data/results/scale/report.json` to the phase 12 server
+command. Use **Actualizar** to reread the aggregate report. See the
+[guide](docs/lab.md#13--evaluación-a-escala) for latency definitions.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:
