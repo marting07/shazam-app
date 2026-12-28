@@ -220,6 +220,24 @@ Use the same input directories, speech and indices throughout. The threshold
 slider only explores saved counts. See the [guide](docs/lab.md#16--coherencia-temporal)
 before interpreting design and validation results.
 
+[Phase 17](http://127.0.0.1:8765/#collisions) replays shared keys and
+compares three peak budgets on eight-second excerpts, **not full songs**.
+Use the local FMA Small tree with ffmpeg on PATH. These are experimental
+indexes, incompatible with the original catalog. Use new output folders.
+
+```bash
+python -u lab_collisions.py --music data/public/fma_small \
+  --output data/db/collisions17 --workers 4
+python -u collision_study.py --music data/public/fma_small \
+  --index data/db/collisions17 --output data/results/collisions17
+python lab_server.py --collision-report data/results/collisions17/report.json
+```
+
+Alternatively append the last flag to an existing lab command. The study
+expects 1,000 to 8,192 distinct MP3 IDs and at least 100 eligible sources in
+the first 300 shuffled files. Keep the same inputs between steps. See the
+[experiment guide](docs/lab.md#17--colisiones-y-escala) for sampling and metrics.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

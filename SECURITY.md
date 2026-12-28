@@ -147,6 +147,12 @@ correcto de `verify` emitido por GitHub Actions.
   El servidor lee por consola un informe de hasta 256 KiB. Expone dos curvas,
   IDs y picos de hasta 13 comparaciones, no los audios de esos ejemplos.
   El deslizador no envía peticiones. No hay nuevas rutas de captura.
+- La fase 17 procesa MP3 locales de confianza mediante ffmpeg. Guarda los
+  índices de ocho segundos y sus manifiestos en `data/db/`; no los mezcles
+  con el catálogo v1 ni los reemplaces durante la evaluación. Conserva listas
+  de IDs, registros, informes y capturas en `data/results/`. La consola puede
+  cargar un informe de hasta 64 KiB. El navegador recibe recuentos, claves,
+  IDs y tiempos de la demostración, no los MP3 ni el índice completo.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
