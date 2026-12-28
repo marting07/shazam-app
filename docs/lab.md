@@ -93,6 +93,55 @@ Con los tres WAV del ejemplo del README, selecciona **WAV local** y **Final**.
 Después excluye el origen y repite. Un candidato equivocado puede superar el
 umbral de cinco votos. No uses este ensayo como calibración de la app.
 
+## 06 · Robustez
+
+Selecciona **WAV local**, prueba **Sala con eco** o **Altavoz saturado** y
+compara las constelaciones y los votos finales. **Quitar efectos** conserva
+los parámetros de análisis. El ruido de las fases 01, 02 y 06 es el mismo.
+El origen y la tabla de referencia siempre usan la señal limpia.
+
+La consulta pasa por cinco reflexiones discretas (23 a 173 ms, no una sala
+medida), un filtro paso bajo Butterworth de cuarto orden (0 lo desactiva),
+recorte simétrico respecto al pico absoluto y ruido aditivo, en ese orden.
+Un recorte del 75 % deja el techo al 25 % del pico. Las curvas muestran la
+raíz de la media de cuadrados (RMS) de cada bloque de 20 ms. Para los picos
+se compara la celda exacta; para las huellas, la clave y el tiempo de ancla.
+Si una aparición se repite, solo se conservan las repeticiones comunes.
+No son votos: la búsqueda también considera otros desfases en el catálogo.
+
+## 07 · Calibración y ROC
+
+**Ejecutar 96 consultas** usa el motor original, no los parámetros interactivos.
+Con `--calibration-dir`, al arrancar se eligen 24 archivos de la lista ordenada
+de WAV locales sin reemplazo (semilla 730). Se toman dos segundos centrales por
+archivo y se rechazan fragmentos idénticos. Usa una grabación distinta por WAV:
+no se detectan ediciones de la misma canción. Sin ese parámetro se generan
+24 mezclas de barridos de frecuencia, incluso si se especificó `--wav`.
+
+Cada mitad tiene seis referencias limpias en un índice propio y otras seis
+pistas ausentes. Se consulta un segundo por pista, con inicio aleatorio
+reproducible (semillas 731 y 732). A la versión limpia se suman tres versiones
+con el mismo ruido gaussiano escalado por RMS para obtener 20, 10 y 0 dB de SNR.
+A 0 dB la potencia del ruido iguala la de la señal. La calibración se cancela
+si un fragmento supera 12 000 picos o una consulta supera un millón de votos.
+Solo se conserva en caché el informe agregado, no los índices.
+
+El control recorre los umbrales enteros que cambian la decisión en el grupo
+de ajuste, además de 5 como referencia. Se acepta un máximo **mayor o igual**
+al umbral; sin votos se rechaza. El desempate de pista sigue al motor original.
+
+- La curva ROC muestra la proporción de desconocidas aceptadas (FP / negativas)
+  frente a la sensibilidad (VP / positivas). La línea discontinua es la diagonal.
+- La precisión es VP / (VP + FP); no se define si no hay aceptaciones.
+  Aquí VP significa aceptar una pista conocida, incluso con una identidad
+  equivocada. Las identificaciones correctas se cuentan por separado.
+- El umbral sugerido minimiza FP + FN en ajuste. En empate se prefieren menos
+  FP y luego el menor umbral. La segunda mitad evalúa esa decisión fija.
+
+Cada pista se consulta cuatro veces. Ni las 48 consultas de prueba son
+independientes ni un catálogo de seis pistas representa la base completa.
+No se modifica el umbral de la aplicación.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

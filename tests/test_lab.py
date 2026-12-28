@@ -5,11 +5,38 @@ import unittest
 import numpy as np
 
 import fingerprint as fp
-from lab_experiment import (MAX_PEAKS, SOURCE_RATE, Settings, experiment, index_tracks,
+from lab_calibration import (TRACKS, calibrate, calibration_tracks, counts, summarize)
+from lab_experiment import (MAX_PEAKS, SOURCE_RATE, Settings, degrade, experiment, index_tracks,
                             pair_peaks, query_index, samples, select_peaks, spectrum)
 
 
 class ExperimentTests(unittest.TestCase):
+    def test_effects_are_causal_and_leave_the_source_unchanged(self):
+        cfg = Settings(rate=8000)
+        impulse = np.zeros(cfg.rate, dtype=np.float32)
+        impulse[0] = 1
+        reflected = degrade(impulse, replace(cfg, reverb=100))
+        self.assertAlmostEqual(reflected[184], .55)
+        self.assertEqual(np.count_nonzero(reflected), 6)
+        self.assertEqual(degrade(impulse, replace(cfg, clipping=75)).max(), .25)
+        self.assertEqual(np.count_nonzero(impulse), 1)
+        tone = samples(replace(cfg, source="tone", frequency=3200), None, cfg.rate)
+        filtered = degrade(tone, replace(cfg, cutoff=500))
+        self.assertLess(np.linalg.norm(filtered), .01 * np.linalg.norm(tone))
+
+    def test_survival_uses_anchor_time_and_counts_repetitions(self):
+        for rate in (8000, 16000, 22050, 44100):
+            cfg = Settings(rate=rate)
+            clean = experiment(cfg, None)
+            self.assertEqual(clean["stress"]["retained"], clean["summary"]["total"])
+            self.assertEqual(clean["stress"]["before"], clean["stress"]["after"])
+            noisy = experiment(replace(cfg, reverb=60, cutoff=1500, clipping=70, noise=25), None)
+            self.assertEqual(clean["reference"], noisy["reference"])
+            self.assertEqual(noisy["stress"]["before"], clean["stress"]["before"])
+            self.assertNotEqual(noisy["stress"]["after"], clean["stress"]["before"])
+            self.assertEqual(noisy["stress"]["original"], clean["summary"]["total"])
+            self.assertLessEqual(noisy["stress"]["retained"], noisy["summary"]["total"])
+
     def test_alias_and_padding(self):
         for rate, expected in ((8000, 2000), (16000, 6000)):
             cfg = Settings(source="tone", rate=rate, frequency=6000, size=1024)
@@ -72,6 +99,35 @@ class ExperimentTests(unittest.TestCase):
                                    "merged": 1, "packedBytes": 15})
 
 
+class CalibrationTests(unittest.TestCase):
+    def test_wrong_identity_is_not_an_unknown_query(self):
+        rows = [(True, 5, False, None), (True, 6, True, 20), (True, 0, False, 10),
+                (False, 5, False, 0), (False, 1, False, 0)]
+        self.assertEqual(counts(rows, 5), dict(threshold=5, tp=2, fn=1, fp=1, tn=1, correct=1))
+
+    def test_threshold_never_uses_the_test_scores(self):
+        train = [(True, 8, True, None), (False, 4, False, 20)]
+        test = [(True, 3, True, None), (False, 10, False, 20)]
+        a, b = summarize(train, train), summarize(train, test)
+        self.assertEqual(a["curve"], b["curve"])
+        self.assertEqual(a["recommended"], 5)
+        self.assertEqual(b["test"], dict(threshold=5, tp=0, fn=1, fp=1, tn=0, correct=0))
+        tied = [(True, 1, False, 10), (False, 1, False, 0)]
+        self.assertEqual(summarize(tied, test)["recommended"], 2)
+
+    def test_two_balanced_groups_and_fixed_test_threshold(self):
+        tracks = calibration_tracks(None)
+        self.assertEqual(len(tracks), TRACKS)
+        result = calibrate(tracks)
+        self.assertIn(5, [row["threshold"] for row in result["curve"]])
+        for level in result["levels"]:
+            self.assertEqual(level["threshold"], result["recommended"])
+            self.assertEqual(level["tp"] + level["fn"], 6)
+            self.assertEqual(level["tn"] + level["fp"], 6)
+        for key in ("tp", "fp", "tn", "fn", "correct"):
+            self.assertEqual(sum(row[key] for row in result["levels"]), result["test"][key])
+
+
 class IndexTests(unittest.TestCase):
     def test_repeated_postings_and_offsets_agree_with_original_scorer(self):
         data = {"pairs": [[[1, 101], [2, 101]], [[2, 102]], []]}
@@ -117,14 +173,17 @@ class IndexTests(unittest.TestCase):
 @unittest.skipUnless(find_spec("fastapi") and find_spec("uvicorn"), "Install requirements-lab.txt")
 class LabApiTests(unittest.TestCase):
     def test_shell_and_parameter_limits(self):
-        from lab_server import Parameters, create_app
+        from lab_server import CalibrationRequest, Parameters, create_app
         app = create_app(np.zeros(SOURCE_RATE, dtype=np.float32))
         self.assertEqual({route.path for route in app.routes},
-                         {"/", "/lab.js", "/lab.css", "/api/defaults", "/api/experiment"})
+                         {"/", "/lab.js", "/lab.css", "/api/defaults", "/api/experiment", "/api/calibration"})
+        with self.assertRaises(ValueError):
+            CalibrationRequest(path="audio.wav")
         valid = asdict(Settings())
         self.assertEqual(Parameters(**valid).model_dump(), valid)
         for change in ({"path": "audio.wav"}, {"hop": 0}, {"size": 4096, "padding": 4},
                        {"minimum": 30}, {"threshold": 0}, {"source": "other"},
-                       {"fan": 1000}, {"amplitude": float("nan")}):
+                       {"fan": 1000}, {"amplitude": float("nan")}, {"reverb": 101},
+                       {"clipping": -1}, {"cutoff": 4000}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 Parameters(**(valid | change))

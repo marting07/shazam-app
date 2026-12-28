@@ -24,13 +24,16 @@ file chosen at startup (default: `music_db/song_a.wav`). For an existing FMA sub
 ```bash
 python lab_server.py --wav data/subsets/fma_small_1000_wav/000/000200.wav --start 5.294 \
   --compare data/subsets/fma_small_1000_wav/000/000825.wav \
-  --compare data/subsets/fma_small_1000_wav/000/000256.wav
+  --compare data/subsets/fma_small_1000_wav/000/000256.wav \
+  --calibration-dir data/subsets/fma_small_1000_wav
 ```
 
 The [interactive guide](docs/lab.md) covers sampling, windows, peak selection,
 noise survival, pairing, an in-memory inverted index and step-by-step vote replay.
-Choose **WAV local**, then **Reconocimiento → Final**. Exclude the source in
-**Índice** to investigate accidental matches. The lab does not read or write
+Choose **WAV local**, then **Votos → Final**. Exclude the source in
+**Índice** to investigate accidental matches. **Ruido** changes the query only.
+**ROC** runs a separate reference-engine experiment with 24 local tracks
+(synthetic sweeps if you omit `--calibration-dir`). The lab does not read or write
 production databases or estimate catalog-wide accuracy. The original app and
 offline viewer do not need the optional packages.
 

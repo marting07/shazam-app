@@ -18,7 +18,8 @@
   <button id="menu" aria-controls="links" aria-expanded="false">Menú</button>
   <nav id="links" aria-label="Secciones">
    <a href="#signal">Señal</a><a href="#peaks">Constelación</a><a href="#pairs">Huellas</a>
-   <a href="#index">Índice</a><a href="#recognition">Reconocimiento</a>
+   <a href="#index">Índice</a><a href="#recognition">Votos</a>
+   <a href="#stress">Ruido</a><a href="#confidence">ROC</a>
    <a class="outline" href="https://github.com/marting07/shazam-app">GitHub　↗</a>
   </nav>
  </div></header>
@@ -151,6 +152,55 @@
    <table><thead><tr><th>Pista</th><th>Votos totales</th><th>Máximo</th><th>Inicio</th></tr></thead><tbody id="ranking"></tbody></table>
    <p id="verdict" role="status"></p>
    <p class="note">La reproducción simula el orden de búsqueda, no la captura en directo. El tiempo del ancla no mide la duración mínima para reconocer una pista. Los votos no son probabilidades.</p>
+   <a class="traceLink" href="#stress">Alterar solo la consulta ↓</a>
+  </div></section>
+  <section id="stress"><div class="wrap">
+   <div class="tag">06　/　Robustez</div>
+   <h2>¿Qué sobrevive <em>al ruido?</em></h2>
+   <p>Elige WAV local y simula una sala con reflejos. Limita los agudos, recorta los picos de amplitud y añade ruido al final. Las pistas del índice permanecen limpias.</p>
+   <div class="choices">
+    <button id="room">Sala con eco</button><button id="phone">Altavoz saturado</button>
+    <button id="dry">Quitar efectos</button>
+   </div>
+   <div class="bench">
+    <div class="controls" id="effects"></div>
+    <div>
+     <div class="row"><h3>Amplitud RMS · 20 ms</h3><div class="legend"><span>Consulta</span><span>Limpia</span></div></div>
+     <canvas id="envelope" aria-label="Amplitud eficaz de la señal limpia y la consulta durante un segundo"></canvas>
+     <div class="metrics" id="retention"></div>
+     <p class="note" id="retentionNote"></p>
+     <div class="row"><a class="traceLink" id="seeChanges" href="#peaks">Comparar constelaciones ↑</a>
+      <a class="traceLink" id="seeVotes" href="#recognition">Calcular votos finales ↑</a></div>
+    </div>
+   </div>
+  </div></section>
+  <section id="confidence"><div class="wrap">
+   <div class="tag">07　/　Calibración</div>
+   <h2>¿Cuántos votos <em>bastan?</em></h2>
+   <p>Prueba el motor original con 24 pistas independientes de los controles de arriba. Cada grupo tiene seis pistas en su índice y seis desconocidas. Consultamos cada pista limpia y con ruido a 20, 10 y 0 dB de relación señal/ruido.</p>
+   <div class="choices"><button class="primary" id="calibrate">Ejecutar 96 consultas</button>
+    <small id="calStatus" role="status"></small></div>
+   <div id="report" hidden>
+    <div class="charts">
+     <div>
+      <h3>Curva ROC · ajuste</h3>
+      <canvas id="roc" aria-label="Porcentaje de conocidas aceptadas frente a porcentaje de desconocidas aceptadas"></canvas>
+      <p class="note">Horizontal: falsas aceptaciones (%). Vertical: conocidas aceptadas (%). El punto naranja es tu umbral. La esquina superior izquierda es el resultado ideal.</p>
+     </div>
+     <div>
+      <h3>Decisión · ajuste</h3>
+      <div class="row"><label class="slider">Umbral <input id="decision" type="range" min="0" max="1" value="0"></label><output id="cut" for="decision"></output></div>
+      <div class="choices"><button id="usual">5 votos</button><button id="optimal"></button></div>
+      <table><thead><tr><th>Consulta</th><th>Aceptar</th><th>Rechazar</th></tr></thead><tbody id="confusion"></tbody></table>
+      <div class="metrics" id="rates"></div>
+      <p class="note" id="identities"></p>
+     </div>
+    </div>
+    <h3>Prueba con otras 12 pistas</h3>
+    <p class="note" id="heldOut"></p>
+    <table><thead><tr><th>Señal/ruido</th><th>ID correcta</th><th>Falso positivo</th><th>Falso negativo</th></tr></thead><tbody id="conditions"></tbody></table>
+    <p class="note">Son cuatro versiones de cada pista, no muestras independientes. Esta prueba pequeña no estima el rendimiento del catálogo completo ni modifica el umbral de la app.</p>
+   </div>
   </div></section>
   <section id="comparison"><div class="wrap">
    <div class="tag">Control　/　MiniShazam v2</div>

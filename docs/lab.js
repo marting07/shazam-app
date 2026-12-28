@@ -23,6 +23,10 @@ const controls=[
  ['selection','quota','Picos por región',1,20,1,''],
  ['selection','radius','Radio',1,12,1,' celdas'],
  ['selection','noiseCopy','Ruido (σ)',0,200,1,''],
+ ['effects','reverb','Reflexiones',0,100,1,' %'],
+ ['effects','cutoff','Paso bajo',0,3900,100,' Hz'],
+ ['effects','clipping','Recorte del pico',0,95,1,' %'],
+ ['effects','noiseStress','Ruido (σ)',0,200,1,''],
  ['pairing','fan','Destinos por ancla',1,20,1,''],
  ['pairing','minimum','Espera mínima',0,200,1,''],
  ['pairing','maximum','Espera máxima',0,200,1,''],
@@ -62,7 +66,7 @@ function buildControls(){
 }
 function change(id,value){
  if(id==='overlap')cfg.hop=Math.round(cfg.size*(1-Number(value)/100));
- else if(id==='noiseCopy')cfg.noise=Number(value);
+ else if(id==='noiseCopy'||id==='noiseStress')cfg.noise=Number(value);
  else cfg[id]=typeof cfg[id]==='number'?Number(value):value;
  if(id==='source')el('guide').textContent='';
  if(id==='minimum')cfg.maximum=Math.max(cfg.minimum,cfg.maximum);
@@ -75,7 +79,7 @@ function sync(){
  cfg.padding=Math.min(cfg.padding,4096/cfg.size);
  cfg.band=Math.min(cfg.band,cfg.size*cfg.padding/2);
  el('source').value=cfg.source;
- const overlap=(1-cfg.hop/cfg.size)*100,values={...cfg,overlap,noiseCopy:cfg.noise};
+ const overlap=(1-cfg.hop/cfg.size)*100,values={...cfg,overlap,noiseCopy:cfg.noise,noiseStress:cfg.noise};
  const visible={frequency:cfg.source!=='clip',phase:cfg.source!=='clip',amplitude:cfg.source!=='clip',
   spacing:cfg.source==='tones',margin:['adaptive','prominence'].includes(cfg.method),
   quota:cfg.method==='regions',radius:cfg.method==='suppress'};
@@ -85,7 +89,8 @@ function sync(){
   const input=el(id);input.parentElement.hidden=visible[id]===false;input.value=values[id];
   if(max!==undefined){
    let text=fmt(values[id])+unit;
-   if(id==='noise'||id==='noiseCopy')text=(cfg.noise/1000).toFixed(3);
+   if(id.startsWith('noise'))text=(cfg.noise/1000).toFixed(3);
+   if(id==='cutoff'&&!cfg.cutoff)text='Apagado';
    if(id==='band')text=cfg.band+' · '+fmt(cfg.band*cfg.rate/(cfg.size*cfg.padding))+' Hz';
    if(id==='minimum'||id==='maximum')text=cfg[id]+' · '+fmt(cfg[id]*cfg.hop*1000/cfg.rate)+' ms';
    el(id+'Value').textContent=text;
@@ -93,6 +98,7 @@ function sync(){
  }
  el('methodHelp').textContent=notes[cfg.method];
  revision++;clearTimeout(timer);timer=setTimeout(update,125);
+ el('seeVotes').hidden=true;
  statusText('Calculando…');
 }
 function statusText(text,error=false){
@@ -116,6 +122,7 @@ async function update(){
   if(match>=0)anchor=match;
   target=0;
   render();
+  el('seeVotes').hidden=false;
   statusText('Local · '+fmt(data.peaks.length)+' picos · '+fmt(data.summary.total)+' pares');
  }catch(e){
   statusText('Sin actualizar. Revisa el servidor y vuelve a intentar.',true);
@@ -490,6 +497,82 @@ function metrics(id,rows){
   strong.textContent=value;div.append(strong,label);return div;
  }));
 }
+function drawStress(){
+ const {stress:s,stats}=result;
+ const a=axes('envelope',1,0,Math.max(.01,...s.before,...s.after)*1.1,'s','RMS');
+ for(const [points,color,width] of [[s.before,blue,5],[s.after,coral,2]]){
+  a.g.beginPath();
+  points.forEach((v,i)=>a.g.lineTo(a.x((i+.5)/points.length),a.y(v)));
+  a.g.strokeStyle=color;a.g.lineWidth=width;a.g.stroke();
+ }
+ const saved=(n,total)=>total?fmt(100*n/total)+' %':'Sin base';
+ metrics('retention',[['Picos conservados',saved(stats.survived,stats.clean)],
+  ['Huellas conservadas',saved(s.retained,s.original)],['Huellas nuevas',fmt(result.summary.total-s.retained)]]);
+ el('retentionNote').textContent=fmt(s.retained)+' de '+fmt(s.original)+
+  ' huellas limpias conservan clave y tiempo de ancla. Cada repetición cuenta una vez.'+
+  (stats.limited||stats.cleanLimited?' Selección limitada a 1.500 picos.':'');
+}
+function initStress(){
+ for(const [id,reverb,cutoff,clipping,noise] of [['dry',0,0,0,0],['room',85,0,0,12],['phone',0,2400,75,30]]){
+  el(id).onclick=()=>{Object.assign(cfg,{reverb,cutoff,clipping,noise});sync()};
+ }
+ el('seeChanges').onclick=()=>setLayer('noise');
+ el('seeVotes').onclick=()=>{pause();seek(limit)};
+}
+
+let report;
+function drawDecision(){
+ const {curve}=report,p=curve[Number(el('decision').value)];
+ const tpr=r=>100*r.tp/(r.tp+r.fn),fpr=r=>100*r.fp/(r.fp+r.tn);
+ const a=axes('roc',100,0,100,'%','VP %'),g=a.g;
+ g.strokeStyle='#7789ae';g.setLineDash([4,5]);g.beginPath();
+ g.moveTo(a.x(0),a.y(0));g.lineTo(a.x(100),a.y(100));g.stroke();g.setLineDash([]);
+ g.strokeStyle=mint;g.lineWidth=2;g.beginPath();
+ for(const row of curve)g.lineTo(a.x(fpr(row)),a.y(tpr(row)));
+ g.stroke();
+ for(const row of curve)a.dot(a.x(fpr(row)),a.y(tpr(row)),mint,3);
+ a.dot(a.x(fpr(p)),a.y(tpr(p)),coral,6);
+ el('cut').textContent='≥ '+fmt(p.threshold)+' votos';
+ el('decision').setAttribute('aria-valuetext',el('cut').textContent);
+ el('confusion').replaceChildren(tableRow(['Conocida',p.tp,p.fn]),tableRow(['Desconocida',p.fp,p.tn]));
+ metrics('rates',[['Sensibilidad',fmt(tpr(p))+' %'],['Falsos positivos',fmt(fpr(p))+' %'],
+  ['Precisión',p.tp+p.fp?fmt(100*p.tp/(p.tp+p.fp))+' %':'Sin datos']]);
+ el('identities').textContent='Detectar presencia no verifica la identidad. De '+p.tp+
+  ' conocidas aceptadas, '+p.correct+' tienen la ID correcta y '+(p.tp-p.correct)+' no.';
+}
+function showReport(data){
+ report=data;
+ const {curve,recommended,test,levels}=data;
+ el('report').hidden=false;
+ el('calStatus').textContent=(data.localWav?'24 WAV locales':'24 señales sintéticas')+' · 48 consultas de ajuste y 48 de prueba';
+ const slider=el('decision');
+ slider.max=curve.length-1;slider.oninput=drawDecision;
+ function select(value){
+  slider.value=curve.findIndex(row=>row.threshold===value);drawDecision();
+ }
+ el('usual').onclick=()=>select(5);
+ el('optimal').textContent='Sugerido: '+recommended;
+ el('optimal').onclick=()=>select(recommended);
+ el('heldOut').textContent='Umbral fijo: '+recommended+' votos. Minimiza falsos positivos y negativos en ajuste. '+
+  'En prueba se aceptaron '+test.tp+' de 24 conocidas y '+test.fp+' de 24 desconocidas. Mover el control no cambia esta prueba.';
+ function row(name,r){
+  return tableRow([name,r.correct+' / '+(r.tp+r.fn),r.fp+' / '+(r.fp+r.tn),r.fn+' / '+(r.tp+r.fn)]);
+ }
+ el('conditions').replaceChildren(...levels.map(r=>row(r.snr===null?'Limpia':r.snr+' dB',r)),row('Total',test));
+ select(recommended);
+}
+async function runCalibration(){
+ const button=el('calibrate');
+ button.disabled=true;el('calStatus').textContent='Analizando dos grupos de pistas…';
+ try{
+  const response=await fetch('/api/calibration',{method:'POST',headers:{'Content-Type':'application/json','X-Lab':'1'},body:'{}'});
+  if(!response.ok)throw Error(response.status);
+  showReport(await response.json());button.hidden=true;
+ }catch(e){
+  button.disabled=false;
+  el('calStatus').textContent=e.message==='422'?'Límite de cálculo excedido. Prueba otras pistas.':'No se pudo calibrar. Inténtalo de nuevo.';
+ }
+}
 function render(){
  const p=shown,{reference:r,summary:s,stats,peaks}=result;
  el('live').textContent=fmt(p.rate)+' Hz · '+fmt(p.size*p.padding)+' FFT · '+fmt(peaks.length)+' picos';
@@ -505,7 +588,7 @@ function render(){
   for(const value of row){const td=document.createElement('td');td.textContent=typeof value==='number'?fmt(value):value;tr.append(td)}
   return tr;
  }));
- heat=makeHeat();ribbon();plots();resetIndex();inspect();
+ heat=makeHeat();ribbon();plots();resetIndex();inspect();drawStress();
 }
 function setLayer(value){
  layer=value;
@@ -515,6 +598,7 @@ function setLayer(value){
 }
 function init(data){
  initReplay();
+ initStress();el('calibrate').onclick=runCalibration;
  defaults=data;cfg={...data};buildControls();
  el('source').oninput=e=>change('source',e.target.value);
  for(const b of el('presets').children)b.onclick=()=>{
@@ -534,7 +618,10 @@ function init(data){
  document.addEventListener('keydown',e=>{if(e.key==='Escape')el('menu').setAttribute('aria-expanded','false')});
  let resize;
  window.addEventListener('resize',()=>{
-  clearTimeout(resize);resize=setTimeout(()=>{if(result){ribbon();plots();drawMap('stars');drawMap('zone');drawReplay()}},80);
+  clearTimeout(resize);resize=setTimeout(()=>{
+   if(result){ribbon();plots();drawMap('stars');drawMap('zone');drawReplay();drawStress()}
+   if(report)drawDecision();
+  },80);
  });
  setLayer('both');sync();
 }
