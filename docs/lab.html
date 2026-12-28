@@ -102,7 +102,7 @@
      <div class="bits" id="bits"></div>
      <output id="token"></output>
      <a class="traceLink" href="#index">Buscar esta huella en el índice ↓</a>
-     <div class="metrics" id="collisions"></div>
+     <div class="metrics" id="pairCollisions"></div>
      <p class="note">Una clave repetida no implica un error. Puede venir del mismo patrón o de redondear celdas distintas al mismo grupo. El tamaño estima solo claves de 36 bits en 5 bytes, sin tiempos, IDs ni objetos de Python.</p>
     </div>
    </div>
@@ -129,6 +129,7 @@
     <button id="traceTo">Acumular hasta aquí ↓</button>
    </div>
    <p id="indexInfo" class="note"></p>
+   <a class="traceLink" id="toCollisions" href="#collisions" hidden>Construir un índice con colisiones reales ↓</a>
    <p class="note">El índice temporal conserva las referencias limpias con los ajustes experimentales. Excluir el origen afecta a las fases 04 y 05, sin cambiar las claves almacenadas.</p>
   </div></section>
   <section id="recognition"><div class="wrap">
@@ -564,6 +565,50 @@
     </div>
     <p id="coherenceLive" role="status"></p>
     <a class="traceLink" href="#listen">Probar la regla fija en la fase 08 ↑</a>
+   </div>
+  </div></section>
+  <section id="collisions"><div class="wrap">
+   <div class="tag">17　/　Colisiones y escala</div>
+   <h2>La misma huella, <em>otra canción.</em></h2>
+   <p id="collisionIntro">Genera el estudio con collision_study.py y abre el lab con --collision-report.</p>
+   <div id="collisionBody" hidden>
+    <div class="choices">
+     <button id="buildPlay" class="primary">Reproducir</button>
+     <button id="buildStart">Inicio</button><button id="buildStep">+1 aparición</button>
+     <button id="buildEnd">Final</button>
+     <label><input type="checkbox" id="hideSource"> Excluir origen de los votos</label>
+    </div>
+    <input id="buildSeek" type="range" min="0" value="0" aria-label="Apariciones insertadas">
+    <output id="buildCount" for="buildSeek"></output>
+    <div class="fieldGrid">
+     <div>
+      <h3>01　Construcción del índice</h3>
+      <canvas id="bucketPlot" aria-label="Cada fila es una clave; los puntos representan apariciones en las pistas"></canvas>
+      <p class="note">Cada fila agrupa una clave. Un punto representa una aparición, no una pista única. Verde: origen. Azul: otras pistas. Naranja: última inserción.</p>
+     </div>
+     <div>
+      <h3>02　Dentro de la clave</h3>
+      <label>Inspeccionar <select id="bucketKey"></select></label>
+      <p id="bucketLabel"></p>
+      <div class="scrollTable"><table><thead><tr><th>Pista</th><th>Ancla</th><th>Desfase</th></tr></thead><tbody id="bucketRows"></tbody></table></div>
+      <p class="note">En saltos de 512 muestras. Desfase = ancla de la pista menos ancla de la consulta.</p>
+     </div>
+    </div>
+    <h3>03　¿Dónde se acumulan los votos?</h3>
+    <canvas id="collisionVotes" aria-label="Máximo por pista en cada desfase, resaltando la pista de origen"></canvas>
+    <p id="offsetSummary" role="status"></p>
+    <p class="note">Verde: votos del origen. Azul: máximo de otra pista en cada desfase, sin sumar canciones. La línea naranja marca el inicio real del fragmento. Esta selección didáctica favorece al origen; no mide precisión.</p>
+    <h3>04　El coste de conservar más picos</h3>
+    <p id="densityIntro"></p>
+    <div class="choices">
+     <label>Archivos <select id="densitySize"></select></label>
+     <label>Consulta <select id="densityCase"><option value="clean">Limpia</option><option value="noise">Ruido a 5 dB</option></select></label>
+    </div>
+    <div class="scrollTable"><table><thead><tr><th>Tope de picos/s</th><th>Indexadas</th><th>Apariciones</th><th>MiB</th><th>Aciertos</th><th>ID errónea</th><th>Rechazos</th><th>Falsos positivos</th></tr></thead><tbody id="densityRows"></tbody></table></div>
+    <p class="note">El índice ocupa 8 bytes por aparición, sin contar el manifiesto. Cada decisión exige cinco votos y un líder sin empate. Para medir falsos positivos, retiramos el origen y volvemos a decidir sobre las mismas consultas. Es una regla didáctica, no el híbrido de la fase 15.</p>
+    <h3>Claves del catálogo completo</h3>
+    <div class="metrics" id="sharedKeys"></div>
+    <p class="note">Porcentaje de claves distintas presentes en más de una pista. Las repeticiones dentro de una sola pista no son colisiones entre canciones.</p>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">

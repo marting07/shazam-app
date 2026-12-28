@@ -999,6 +999,112 @@ function initCoherence(){
  el('cutReset').onclick=()=>{slider.value=r.threshold;drawCoherence()};
  el('cutReset').onclick();
 }
+let insertions=[],buildClock=null;
+function pauseBuild(){
+ clearInterval(buildClock);buildClock=null;
+ el('buildPlay').textContent='Reproducir';
+}
+function drawBuild(follow=false){
+ const study=liveInfo?.collisions;
+ if(!study)return;
+ const {rows,names,source,start}=study.demo,n=el('buildSeek').valueAsNumber;
+ const select=el('bucketKey'),hide=el('hideSource').checked;
+ if(follow)select.selectedIndex=n?insertions[n-1].row:0;
+ const key=select.selectedIndex,entry=rows[key],buckets=rows.map(()=>[]),votes=new Map();
+ for(const {row,id,time} of insertions.slice(0,n)){
+  buckets[row].push([id,time]);
+  if(hide&&id===source)continue;
+  if(!votes.has(id))votes.set(id,new Map());
+  const hist=votes.get(id),delta=time-rows[row].anchor;
+  hist.set(delta,(hist.get(delta)||0)+1);
+ }
+ el('buildCount').textContent='Apariciones: '+n+' / '+insertions.length+' · Claves insertadas: '+buckets.filter(b=>b.length).length;
+ const {g,w,h,dot}=surface('bucketPlot'),step=(h-24)/rows.length;
+ const spacing=(w-68)/Math.max(...rows.map(r=>r.hits.length));
+ g.font='11px Menlo,monospace';
+ buckets.forEach((bucket,j)=>{
+  const y=12+(j+.5)*step;
+  if(j===key){g.fillStyle='#26467a';g.fillRect(0,y-step/2,w,step)}
+  g.fillStyle='#d4e3ff';g.fillText('#'+(j+1),12,y+4);
+  g.strokeStyle='#355180';g.beginPath();g.moveTo(46,y);g.lineTo(w-14,y);g.stroke();
+  bucket.forEach(([id],i)=>dot(54+i*spacing,y,
+   insertions[n-1]?.row===j&&i===bucket.length-1?coral:id===source?mint:blue,4));
+ });
+ const hits=buckets[key],anchor=entry.anchor;
+ el('bucketLabel').textContent='Clave '+entry.key+' · Ancla '+anchor+' · '+new Set(hits.map(x=>x[0])).size+' pistas';
+ el('bucketRows').replaceChildren(...hits.map(([id,t])=>{
+  const row=tableRow([names[id],t,t-anchor]);
+  row.classList.toggle('source',id===source);return row;
+ }));
+ const others=new Map(),origin=votes.get(source)||new Map();
+ let best=0,leaders=[];
+ for(const [id,hist] of votes){
+  const score=Math.max(...hist.values());
+  if(score>best){best=score;leaders=[]}
+  if(score===best)leaders.push(id);
+  if(id!==source)for(const [d,v] of hist)others.set(d,Math.max(others.get(d)||0,v));
+ }
+ const a=axes('collisionVotes',8.1,0,Math.max(4,Math.ceil(best/4)*4),'s','Votos',-3.1);
+ for(const [hist,color] of [[others,blue],[origin,mint]]){
+  a.g.fillStyle=color;
+  for(const [d,v] of hist)a.g.fillRect(a.x(d*liveInfo.hop/liveInfo.rate)-1.5,a.y(v),3,a.y(0)-a.y(v));
+ }
+ const actual=start/liveInfo.rate;
+ a.g.fillStyle=coral;a.g.fillRect(a.x(actual),a.top,1,a.height);
+ let message='Aún no hay votos.';
+ const label=best===1?' voto':' votos';
+ if(leaders.length===1){
+  const [winner]=leaders,hist=votes.get(winner);
+  const offset=Math.min(...[...hist.keys()].filter(t=>hist.get(t)===best));
+  message='Líder '+names[winner]+' · '+best+label+' a '+(offset*liveInfo.hop/liveInfo.rate).toFixed(3)+' s'+
+   (best<5?' · Bajo el mínimo.':'.');
+ }else if(leaders.length)message='Empate entre '+leaders.length+' pistas con '+best+label+'.';
+ el('offsetSummary').textContent=message+' Inicio real: '+actual.toFixed(3)+' s.';
+ el('buildStep').disabled=n===insertions.length;
+ if(n===insertions.length)pauseBuild();
+}
+function initCollisions(){
+ const study=liveInfo.collisions;
+ if(!study)return;
+ const {demo,densities,total,sample,statuses}=study;
+ el('collisionBody').hidden=el('toCollisions').hidden=false;
+ el('collisionIntro').textContent='Sigue '+demo.rows.length+' claves de una consulta de tres segundos de '+demo.names[demo.source]+
+  '. Todas aparecen en el origen y en otras pistas. Recreamos la inserción por clave con el tope de 48 picos/s.';
+ demo.rows.forEach(({hits},row)=>{
+  el('bucketKey').add(new Option('Clave #'+(row+1),row));
+  for(const [id,time] of hits)insertions.push({row,id,time});
+ });
+ const slider=el('buildSeek'),playButton=el('buildPlay');
+ slider.max=insertions.length;
+ function moveTo(n){slider.value=n;drawBuild(true)}
+ for(const [id,position] of [['buildStart',0],['buildEnd',insertions.length]])
+  el(id).onclick=()=>{pauseBuild();moveTo(position)};
+ el('buildStep').onclick=()=>{pauseBuild();moveTo(slider.valueAsNumber+1)};
+ slider.oninput=()=>{pauseBuild();drawBuild(true)};
+ el('bucketKey').onchange=()=>{pauseBuild();drawBuild()};
+ el('hideSource').onchange=()=>drawBuild();
+ playButton.onclick=()=>{
+  if(buildClock!==null){pauseBuild();return}
+  if(slider.valueAsNumber===insertions.length)moveTo(0);
+  playButton.textContent='Pausar';
+  buildClock=setInterval(()=>moveTo(slider.valueAsNumber+1),110);
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseBuild()});
+ moveTo(insertions.length);
+ const size=el('densitySize'),condition=el('densityCase');
+ densities[0].sizes.forEach(({size:n},i)=>size.add(new Option(fmt(n),i)));
+ size.selectedIndex=size.options.length-1;
+ el('densityIntro').textContent='Primeros ocho segundos de '+fmt(total)+' archivos. Sin procesar por duración: '+
+  fmt(statuses.short||0)+'; por decodificación: '+fmt(statuses.decode||0)+'; sin huellas: '+fmt(statuses.silent||0)+
+  '. Comparamos las mismas '+sample+' consultas de tres segundos en cada catálogo.';
+ size.onchange=condition.onchange=()=>el('densityRows').replaceChildren(...densities.map(d=>{
+  const group=d.sizes[size.selectedIndex],r=group[condition.value];
+  return tableRow([d.quota*4,fmt(group.indexed),fmt(group.postings),fmt(group.postings/131072),
+   r.correct+' %',r.wrong+' %',r.missed+' %',r.falseAccept+' %']);
+ }));
+ size.onchange();
+ metrics('sharedKeys',densities.map(d=>[d.quota*4+' picos/s · '+fmt(d.distinct)+' claves',fmt(100*d.shared/d.distinct)+' %']));
+}
 let physicalResult=null;
 function checkPhysical(){
  const absent=el('physicalAbsent').checked,input=el('physicalId'),state=el('physicalState');
@@ -1262,6 +1368,7 @@ async function initLive(){
   initTuning();
   initHybrid();
   initCoherence();
+  initCollisions();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
@@ -1286,7 +1393,7 @@ function render(){
  el('bands').textContent='Picos por cuarto del espectro, de graves a agudos: '+stats.bands.join(' · ')+'. '+(stats.clean?
   'Persisten '+fmt(stats.survived)+' de '+fmt(stats.clean)+' picos limpios en la misma celda ('+fmt(100*stats.survived/stats.clean)+' %).':'Sin picos en la señal limpia.');
  el('limit').textContent=stats.limited||stats.cleanLimited?'Vista limitada a los 1.500 picos más intensos por señal. Las métricas usan esa selección.':'';
- metrics('collisions',[['Claves repetidas',fmt(s.repeated)],['Por agrupación',fmt(s.merged)],['Solo claves',fmt(s.packedBytes)+' B']]);
+ metrics('pairCollisions',[['Claves repetidas',fmt(s.repeated)],['Por agrupación',fmt(s.merged)],['Solo claves',fmt(s.packedBytes)+' B']]);
  const rows=[['Original',r.peaks,r.pairs,r.distinct],['Experimento',peaks.length,s.total,s.distinct]];
  el('baseline').replaceChildren(...rows.map(row=>{
   const tr=document.createElement('tr');
@@ -1332,6 +1439,7 @@ function init(data){
    drawWarp();
    drawTuning();
    drawCoherence();
+   drawBuild();
   },80);
  });
  setLayer('both');sync();

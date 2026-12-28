@@ -18,6 +18,7 @@ import uvicorn
 import fingerprint as fp
 import lab_coherence
 import lab_hybrid
+from collision_report import CollisionReport
 from lab_adaptive import VERSION, live_decision
 from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
@@ -253,7 +254,7 @@ class TuningRequest(BaseModel):
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
                demo_speech=None, adaptive=None, scale_reader=None, tuning=None, tuning_report=None,
-               hybrid_report=None, hybrid_validation=None, coherence=None):
+               hybrid_report=None, hybrid_validation=None, coherence=None, collisions=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -329,7 +330,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     @app.get("/api/live")
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
-                    tuning=tuning is not None, tuningReport=tuning_report,
+                    tuning=tuning is not None, tuningReport=tuning_report, collisions=collisions,
                     hybridReport=hybrid_report, hybridValidation=hybrid_validation, coherence=coherence,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
                     adaptive=adaptive, demoPeaks=demo_peaks, scale=scale_reader is not None,
@@ -480,6 +481,7 @@ def main():
     parser.add_argument("--hybrid-report", type=Path, help="Paired evaluate_tuning.py --hybrid report")
     parser.add_argument("--hybrid-validation", type=Path, help="Independent --hybrid --fresh-reports result")
     parser.add_argument("--coherence-report", type=Path, help="Local coherence_study.py report")
+    parser.add_argument("--collision-report", type=Path, help="Local collision_study.py report")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
@@ -568,7 +570,15 @@ def main():
             if len(raw) > 262144:
                 raise ValueError("Oversized coherence report")
             coherence = CoherenceReport.model_validate_json(raw).checked(args.catalog)
+        collisions = None
+        if args.collision_report:
+            with args.collision_report.open("rb") as stream:
+                raw = stream.read(65537)
+            if len(raw) > 65536:
+                raise ValueError("Oversized collision report")
+            collisions = CollisionReport.model_validate_json(raw).checked()
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port, coherence=coherence,
+                         collisions=collisions,
                          tuning=TuningIndex(args.catalog, args.tuning_index) if args.tuning_index else None,
                          tuning_report=tuning_report,
                          hybrid_report=hybrid_report, hybrid_validation=hybrid_validation,

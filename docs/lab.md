@@ -480,6 +480,56 @@ cinco segundos de la fase 08 usan siempre la regla fija y muestran la nueva
 decisión por separado. El campo de latencia del informe corresponde solo al
 híbrido de referencia, no incluye el filtro ni reconstruir los ejemplos.
 
+## 17 / Colisiones y escala
+
+En [la fase 17](http://127.0.0.1:8765/#collisions), pulsa **Inicio** y
+**+1 aparición** o **Reproducir**. Cada fila es una clave (frecuencia del
+ancla, frecuencia del destino, diferencia de tiempo). Dos pistas pueden
+compartir ese mismo trío. Repetirlo varias veces en una sola pista no
+cuenta como colisión entre pistas. El orden por clave ilustra un índice
+invertido, no el orden en que se procesaron los MP3.
+
+1. Elige una clave y revisa los pares de pista y tiempo. Los tiempos se
+   expresan en saltos de 512 muestras a 44.100 Hz.
+2. Resta el tiempo del ancla consultada al de cada aparición. Cada resultado
+   suma un voto en la celda (pista, desfase). Un pico de varios votos en
+   la misma celda es más informativo que muchas coincidencias dispersas.
+3. Pulsa **Final** y compara el máximo con el inicio real. Activa **Excluir
+   origen**: se omiten sus votos sin eliminar sus entradas del índice.
+   El gráfico muestra el máximo de las demás pistas por desfase, no su suma.
+
+La animación muestra hasta 32 claves distintas con 2 a 16 apariciones,
+compartidas por el origen y al menos otra pista. Se toma la primera ancla
+elegible por clave en una consulta limpia con tope de 48 picos/s. Es una
+selección explicativa. La evaluación usa **todas** las claves, incluidas
+las repetidas y las de listas largas, y no filtra por la respuesta esperada.
+
+**Formato.** Un registro de 64 bits guarda 36 bits para la clave, 13 para
+la pista y 12 para el tiempo; quedan tres libres. El identificador máximo
+es 8191. Los archivos se ordenan por clave, pista y tiempo y se mapean en
+solo lectura. La tabla mide el tamaño de las apariciones a ocho bytes cada
+una, no la RAM del proceso, el manifiesto ni el tamaño de un índice de
+canciones completas. Los catálogos pequeños son prefijos del mismo orden
+aleatorio, no copias adicionales del índice.
+
+**Muestreo.** Se barajan los MP3 ordenados por ruta (semilla 1701) y se
+decodifican los primeros ocho segundos en mono. Se registran fallos de
+decodificación, archivos cortos y pistas sin pares. En la cuadrícula Hann
+de 4096 muestras se conservan máximos locales hasta 5500 Hz por encima
+de −50 dB. Por cada cuarto de segundo se eligen como máximo 4, 12 o 24
+picos y se forman pares con hasta diez destinos. El tope nominal por segundo
+no es la densidad observada. La selección difiere de la del motor v2.
+
+Se eligen 100 pistas con pares en las tres densidades de las primeras 300
+entradas (semilla 1702). Por cada una se usa un corte de tres segundos,
+con inicio entre los segundos 1 y 4, y su copia con ruido blanco a 5 dB.
+Se comparan las mismas consultas en 300, 500, 999 y todas las entradas.
+La decisión exige un máximo único de al menos cinco votos. Aciertos,
+errores de ID y rechazos se miden con el origen presente; la cuarta cifra
+se obtiene excluyéndolo y volviendo a elegir ganador. Es una ausencia
+simulada por ID, no una muestra independiente de música desconocida.
+Los porcentajes no miden el motor híbrido ni el sistema comercial.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su
