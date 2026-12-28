@@ -28,6 +28,9 @@ class Settings:
     phase: int = 0
     amplitude: float = 0.7
     noise: int = 0
+    reverb: int = 0
+    cutoff: int = 0
+    clipping: int = 0
     method: str = "fixed"
     threshold: int = -50
     margin: int = 15
@@ -63,6 +66,28 @@ def samples(cfg, clip, rate):
     elif cfg.source == "pulses":
         wave *= sum(np.exp(-0.5 * ((t - center) / 0.008)**2) for center in (0.45, 0.50))
     return (cfg.amplitude * wave).astype(np.float32)
+
+
+def degrade(clean, cfg):
+    """A short room response, bandwidth limit, hard clipping, then sensor noise."""
+    audio = clean.copy()
+    if cfg.reverb:
+        for ms, gain in ((23, .55), (41, .36), (67, .24), (109, .16), (173, .08)):
+            delay = round(ms * cfg.rate / 1000)
+            audio[delay:] += clean[:-delay] * (gain * cfg.reverb / 100)
+    if cfg.cutoff:
+        sos = signal.butter(4, cfg.cutoff, fs=cfg.rate, output="sos")
+        audio = signal.sosfilt(sos, audio).astype(np.float32)
+    if cfg.clipping:
+        ceiling = np.max(np.abs(audio)) * (1 - cfg.clipping / 100)
+        np.clip(audio, -ceiling, ceiling, out=audio)
+    if cfg.noise:
+        audio += np.random.default_rng(42).normal(0, cfg.noise/1000, len(audio))
+    return audio
+
+
+def occurrences(peaks, groups):
+    return Counter((t, token) for (t, _), group in zip(peaks, groups) for _, token in group)
 
 
 def spectrum(audio, cfg):
@@ -161,14 +186,22 @@ def query_index(data, index):
 
 def experiment(cfg, clip, baseline=None):
     clean = samples(cfg, clip, cfg.rate)
-    audio = clean.copy()
-    if cfg.noise:
-        audio += np.random.default_rng(42).normal(0, cfg.noise/1000, len(audio))
+    audio = degrade(clean, cfg)
     db = spectrum(audio, cfg)
     peaks, stats = select_peaks(db, cfg)
-    original, clean_stats = select_peaks(spectrum(clean, cfg), cfg) if cfg.noise else (peaks, stats)
-    clean_cells, selected = set(original), set(peaks)
     pairs, summary = pair_peaks(peaks, cfg)
+    original, clean_stats = peaks, stats
+    count = retained = summary["total"]
+    if not np.array_equal(clean, audio):
+        original, clean_stats = select_peaks(spectrum(clean, cfg), cfg)
+        groups, _ = pair_peaks(original, cfg)
+        before = occurrences(original, groups)
+        count = before.total()
+        retained = (before & occurrences(peaks, pairs)).total()
+    clean_cells, selected = set(original), set(peaks)
+
+    def envelope(wave):
+        return np.sqrt(np.mean(wave.reshape(50, -1).astype(float)**2, axis=1)).tolist()
     # Pool only the display. The detector always uses the complete grid.
     width, height = min(640, db.shape[1]), min(384, db.shape[0])
     image = db
@@ -185,6 +218,8 @@ def experiment(cfg, clip, baseline=None):
         "image": base64.b64encode(pixels.tobytes()).decode("ascii"),
         "width": width, "height": height, "frames": db.shape[1], "bins": db.shape[0],
         "peaks": peaks, "pairs": pairs, "summary": summary,
+        "stress": {"before": envelope(clean), "after": envelope(audio),
+                   "original": count, "retained": retained},
         "lost": sorted(clean_cells - selected),
         "added": [i for i, point in enumerate(peaks) if point not in clean_cells],
         "stats": {**stats, "clean": len(original), "cleanLimited": clean_stats["limited"],

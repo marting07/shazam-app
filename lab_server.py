@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
+from lab_calibration import calibrate, calibration_tracks
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
 
@@ -35,6 +36,9 @@ class Parameters(BaseModel):
     phase: int = Field(ge=-180, le=180)
     amplitude: float = Field(ge=0, le=1)
     noise: int = Field(ge=0, le=200)
+    reverb: int = Field(ge=0, le=100)
+    cutoff: int = Field(ge=0, le=3900)
+    clipping: int = Field(ge=0, le=95)
     method: Literal["fixed", "adaptive", "prominence", "regions", "suppress"]
     threshold: int = Field(ge=-100, le=-10)
     margin: int = Field(ge=1, le=50)
@@ -58,12 +62,18 @@ class Parameters(BaseModel):
         return self
 
 
-def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0):
+class CalibrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     host = f"127.0.0.1:{port}"
     lock = Lock()
+    calibration_lock = Lock()
+    tracks_for_trials = calibration_tracks(calibration_dir)
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -103,6 +113,21 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0):
     def defaults():
         return asdict(Settings())
 
+    @lru_cache(maxsize=1)
+    def report():
+        return {"localWav": calibration_dir is not None, **calibrate(tracks_for_trials)}
+
+    @app.post("/api/calibration")
+    def calibration(params: CalibrationRequest):
+        if not calibration_lock.acquire(blocking=False):
+            return JSONResponse({"error": "Calibración ocupada"}, status_code=429)
+        try:
+            return report()
+        except ValueError:
+            return JSONResponse({"error": "Se excedió el límite de picos o votos"}, status_code=422)
+        finally:
+            calibration_lock.release()
+
     @lru_cache(maxsize=12)
     def baseline(source, frequency, spacing, phase, amplitude):
         cfg = Settings(source=source, frequency=frequency, spacing=spacing,
@@ -128,7 +153,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0):
             cfg = Settings(**params.model_dump())
             fixed = baseline(cfg.source, cfg.frequency, cfg.spacing, cfg.phase, cfg.amplitude)
             data = experiment(cfg, clip, fixed)
-            index = catalog(replace(cfg, noise=0))
+            index = catalog(replace(cfg, noise=0, reverb=0, cutoff=0, clipping=0))
             data["index"] = query_index(data, index)
             data["index"]["originSeconds"] = offset if cfg.source == "clip" else 0
             return JSONResponse(data)
@@ -145,6 +170,8 @@ def main():
     parser.add_argument("--compare", type=Path, action="append",
                         help="Additional trusted WAV (repeat up to three times)")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--calibration-dir", type=Path,
+                        help="Trusted folder with at least 24 WAVs for independent calibration")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
         parser.error("Use a port in 1024..65535 and a nonnegative start time")
@@ -170,9 +197,12 @@ def main():
     excerpt = audio[left:left+3*SOURCE_RATE].copy()
     if not np.isfinite(excerpt).all():
         parser.error("The reference contains non-finite audio")
-    app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
-                     context=(args.wav.stem, excerpt), alternatives=alternatives,
-                     offset=(start-left)/SOURCE_RATE)
+    try:
+        app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
+                         context=(args.wav.stem, excerpt), alternatives=alternatives,
+                         offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir)
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     del audio
     uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False,
                 access_log=False, limit_concurrency=12, ws="none")
