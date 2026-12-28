@@ -49,7 +49,7 @@ button[aria-pressed=true]{background:var(--action);border-color:var(--action);co
 :disabled{cursor:default;opacity:.5}
 :focus-visible{outline:3px solid #fcac4e;outline-offset:3px}
 section{padding:clamp(48px,5vw,80px) 0}
-#peaks,#index,#stress,#listen,#discrimination,#comparison{background:linear-gradient(125deg,#f6f9ff,#edf2fc);border-block:1px solid #dde6f8}
+#peaks,#index,#stress,#listen,#discrimination,#adaptive{background:linear-gradient(125deg,#f6f9ff,#edf2fc);border-block:1px solid #dde6f8}
 h2{font-size:clamp(36px,3.9vw,64px);margin:16px 0 24px}
 h3{font-size:22px;letter-spacing:-.03em;margin:0}
 .bench{display:grid;grid-template-columns:minmax(235px,27%) minmax(0,1fr);gap:5%;margin-top:28px}
@@ -157,6 +157,14 @@ td:first-child,th:first-child{text-align:left}
 #robustness table{font-size:15px;table-layout:fixed;overflow-wrap:anywhere}
 #fieldEstimate td:last-child,#fieldEstimate th:last-child{width:40%}
 #fieldCounts tr.active{background:var(--paper);color:var(--blue)}
+#warp[hidden],#speedDemo[hidden]{display:none}
+#warpMap{height:345px;margin-bottom:14px}
+#warp .controls{display:block}
+#warp .legend span:nth-child(2):before{background:#00816e}
+#adaptive h3{margin:32px 0 16px}
+#adaptive table{table-layout:fixed;overflow-wrap:anywhere;font-size:15px}
+#adaptiveRows td:last-child,#trialRows .active{color:var(--blue);font-weight:500}
+#adaptive .traceLink{margin-top:0}
 @media(min-width:1101px) and (max-width:1250px){nav{gap:14px}}
 @media(max-width:1100px){nav{gap:14px;font-size:14px}.outline{padding:8px}.brand{font-size:20px;gap:8px}}
 @media(max-width:900px){

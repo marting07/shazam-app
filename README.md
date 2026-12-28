@@ -109,6 +109,26 @@ Omit `--demo-speech` to view the report without preparing demo variants.
 The [guide](docs/lab.md#11--robustez-acústica) explains the simulations and
 confidence intervals. Neither the experiment nor the demo uses a microphone.
 
+### Adaptive recognition (optional)
+
+[Phase 12](http://127.0.0.1:8765/#adaptive) compares three decisions on
+new IDs. Use the same directories, catalog and reports from phases 10 and 11.
+The small pilot below tests four known and four absent tracks in six conditions.
+Retries can triple the number of catalog searches. Choose a new output path.
+
+```bash
+python -u lab_adaptive.py --catalog data/db/lab_catalog_999_v1 \
+  --known data/subsets/fma_small_1000_wav --unknown data/public/fma_small \
+  --confidence data/results/confidence.json --robustness data/results/robustness.json \
+  --speech data/results/voice.wav --seed 1201 --per-class 4 \
+  --output data/results/adaptive.json
+```
+
+Append `--adaptive-report data/results/adaptive.json` to the phase 11
+server command. Leave five seconds after `--start`. The speed demo does not
+require `--demo-speech`. See the [guide](docs/lab.md#12--reconocimiento-adaptativo)
+for the decision thresholds, limitations and manual microphone check.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

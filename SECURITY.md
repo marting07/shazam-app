@@ -120,6 +120,11 @@ correcto de `verify` emitido por GitHub Actions.
   recuentos agregados del informe y, en la demo, huellas visualizadas como
   picos y votos, no el audio de voz. Solo la consola elige archivos; la API
   permite seleccionar únicamente las condiciones preparadas al arrancar.
+- La fase 12 reutiliza los permisos y límites de captura de la fase 08.
+  Con el informe adaptativo se exponen también picos de la demo y recuentos
+  del estudio. El último corte puede provocar hasta dos búsquedas extra en
+  memoria; detener el micrófono no interrumpe una búsqueda ya iniciada.
+  Los registros de evaluación incluyen IDs, posiciones y decisiones.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).

@@ -16,10 +16,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
+from lab_adaptive import VERSION, live_decision
 from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
 from lab_confidence import compare_excerpt, manifest_id, read_audio
-from lab_robustness import CONDITIONS, variants
+from lab_robustness import CONDITIONS, accelerate, variants
 from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
@@ -110,17 +111,26 @@ class ConfidenceReport(EvaluationReport):
 class RobustnessReport(EvaluationReport):
     outcomes: dict[str, list[Outcomes]]
 
-    def checked(self, folder, confidence):
-        if set(self.outcomes) != set(CONDITIONS) or any(len(v) != 2 for v in self.outcomes.values()):
-            raise ValueError("Expected two decisions for each condition")
+    def checked(self, folder, confidence, count=2):
+        if set(self.outcomes) != set(CONDITIONS) or any(len(v) != count for v in self.outcomes.values()):
+            raise ValueError("Unexpected decisions per condition")
         if (self.margin, self.concentration) != (confidence["margin"], confidence["concentration"]):
             raise ValueError("Decision rules differ between reports")
         return self.validate_counts(folder, (r for pair in self.outcomes.values() for r in pair))
 
 
+class AdaptiveReport(RobustnessReport):
+    version: int
+
+    def checked(self, folder, confidence):
+        if self.version != VERSION:
+            raise ValueError("Unsupported adaptive rule version")
+        return super().checked(folder, confidence, 3)
+
+
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
-               demo_speech=None):
+               demo_speech=None, adaptive=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -135,7 +145,16 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
         if len(live_catalog.demo) != MAX_SAMPLES:
             raise ValueError("Robustness demo needs five seconds after --start")
         demos = variants(live_catalog.demo, demo_speech, seed=11)
+    elif adaptive and len(live_catalog.demo) == MAX_SAMPLES:
+        demos["speed"] = accelerate(live_catalog.demo)
     tracks_for_trials = calibration_tracks(calibration_dir)
+    demo_peaks = {}
+    if adaptive:
+        for key in ("clean", "speed"):
+            if key in demos:
+                peaks = fp._compute_constellation_map(demos[key], SOURCE_RATE)
+                limit = 400 if key == "clean" else 3000
+                demo_peaks[key] = peaks[::max(1, (len(peaks)+limit-1)//limit)].tolist()
 
     @app.middleware("http")
     async def local_only(request: Request, call_next):
@@ -186,15 +205,26 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
+                    adaptive=adaptive, demoPeaks=demo_peaks,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
                     rate=SOURCE_RATE, hop=fp.FINGERPRINT_HOP_LENGTH, size=fp.FINGERPRINT_WINDOW_SIZE)
+
+    def recognize(query, final, source):
+        frame = live_catalog.analyze(query, catalog_index if final else None, source)
+        result = frame.get("catalog")
+        if adaptive and len(query) == MAX_SAMPLES and result and "error" not in result:
+            rule = adaptive["margin"], adaptive["concentration"]
+            try:
+                frame["adaptive"] = live_decision(catalog_index, query, result, rule)
+            except ValueError:
+                frame["adaptive"] = {"error": "No se completó la búsqueda adaptativa."}
+        return frame
 
     async def analyze(query, final, source=None):
         if not live_lock.acquire(blocking=False):
             return JSONResponse({"error": "Análisis ocupado"}, status_code=429)
         try:
-            return await run_in_threadpool(live_catalog.analyze, query,
-                                           catalog_index if final else None, source)
+            return await run_in_threadpool(recognize, query, final, source)
         except ValueError:
             return JSONResponse({"error": "Límite de análisis excedido"}, status_code=422)
         finally:
@@ -281,6 +311,7 @@ def main():
     parser.add_argument("--catalog", type=Path, help="Trusted packed lab index folder (read only)")
     parser.add_argument("--confidence-report", type=Path, help="Local lab_confidence.py report")
     parser.add_argument("--robustness-report", type=Path, help="Paired lab_robustness.py report")
+    parser.add_argument("--adaptive-report", type=Path, help="Enable phase 12 with a lab_adaptive.py report")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
@@ -289,8 +320,8 @@ def main():
     args = parser.parse_args()
     if args.confidence_report and not args.catalog:
         parser.error("--confidence-report requires --catalog")
-    if args.robustness_report and not args.confidence_report:
-        parser.error("--robustness-report requires --confidence-report")
+    if (args.robustness_report or args.adaptive_report) and not args.confidence_report:
+        parser.error("Evaluation reports require --confidence-report")
     if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
         parser.error("Use a port in 1024..65535 and a nonnegative start time")
     _, audio = fp.FingerprintDB._load_audio_mono_float32(str(args.wav))
@@ -327,11 +358,15 @@ def main():
         if args.robustness_report:
             stress = RobustnessReport.model_validate_json(args.robustness_report.read_bytes())
             robustness = stress.checked(args.catalog, confidence)
+        adaptive = None
+        if args.adaptive_report:
+            study = AdaptiveReport.model_validate_json(args.adaptive_report.read_bytes())
+            adaptive = study.checked(args.catalog, confidence)
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,
                          live_catalog=LiveCatalog(live_tracks, start),
-                         confidence=confidence, pair=comparison, robustness=robustness,
+                         confidence=confidence, pair=comparison, robustness=robustness, adaptive=adaptive,
                          demo_speech=read_audio(args.demo_speech) if args.demo_speech else None,
                          catalog_index=Catalog(args.catalog) if args.catalog else None)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:

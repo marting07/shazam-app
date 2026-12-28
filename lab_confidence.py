@@ -74,7 +74,7 @@ def read_audio(path):
     return audio
 
 
-def select_tracks(names, known_dir, unknown_dir, size, rng):
+def select_tracks(names, known_dir, unknown_dir, size, rng, *, exclude=()):
     def files(folder, extensions):
         paths = {}
         for p in sorted(folder.rglob("*")):
@@ -87,8 +87,8 @@ def select_tracks(names, known_dir, unknown_dir, size, rng):
     known = files(known_dir, {".wav"})
     unknown = files(unknown_dir, {".wav", ".mp3"})
     indexed = set(names)
-    present = rng.sample(sorted(indexed.intersection(known)), 2*size)
-    absent = rng.sample(sorted(unknown.keys() - indexed), 2*size)
+    present = rng.sample(sorted(indexed.intersection(known).difference(exclude)), 2*size)
+    absent = rng.sample(sorted((unknown.keys() - indexed).difference(exclude)), 2*size)
     return [path for a, b in zip(present, absent) for path in (known[a], unknown[b])]
 
 

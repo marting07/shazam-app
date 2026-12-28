@@ -284,6 +284,47 @@ pista del informe. Pulsa **Demo sin micrófono**. Compara los picos, el
 desfase y los votos con **Limpia**. Al acelerar la señal cambian tanto las
 frecuencias como los tiempos entre picos: ¿sigue apareciendo un máximo claro?
 
+## 12 · Reconocimiento adaptativo
+
+Abre [el experimento](http://127.0.0.1:8765/#adaptive) con el
+[informe de tres reglas](../README.md#adaptive-recognition-optional).
+Elige un WAV con al menos cinco segundos disponibles. La señal acelerada
+un 2 % se genera con el mismo remuestreo que en la fase 11.
+
+Un pico a 2 s y 1000 Hz pasa a unos 1,961 s y 1020 Hz. El gráfico proyecta
+los picos limpios usando `(t/v, f*v)` y redondea a la celda más cercana
+para buscar vecinos en la señal acelerada. Compara 0 % con +2 % y varía
+la tolerancia en saltos y filas de la FFT. Se muestran hasta 400 picos
+limpios y 3000 medidos. Una tolerancia mayor también crea coincidencias
+casuales. Esta visualización no altera las huellas ni los votos.
+
+Pulsa **Probar demo a +2 %**. El motor no recibe la velocidad como pista.
+Primero busca el audio recibido en todo el catálogo. La regla adaptativa:
+
+1. Acepta si pasa la regla del informe de la fase 10 o si tiene al menos
+   40 votos alineados, 50 % de ventaja y 0,5 % de concentración. Sin votos
+   rechaza de inmediato.
+2. En otro caso, evalúa las hipótesis −2 % y +2 %. Para deshacer el cambio
+   de velocidad multiplica el número de muestras por 0,98 o 1,02, recorta
+   o rellena hasta cinco segundos y vuelve a extraer las huellas.
+3. Acepta solo si exactamente una corrección alcanza 40 votos, 50 % de
+   ventaja y 1 % de concentración. Si las dos pasan, se abstiene incluso
+   si proponen la misma pista. No se suman los votos de distintos intentos.
+
+Son umbrales experimentales fijos, no probabilidades. Las dos hipótesis no
+cubren cambios arbitrarios de tempo ni cambios de tono independientes.
+La evaluación excluye por ID las muestras de 10 y 11 reconstruidas a partir
+de las semillas. Mantén intactos los archivos de entrada. Las seis versiones
+de una misma pista no son observaciones independientes. El piloto no basta
+para elegir una regla de producción.
+
+**Prueba física:** desde la fase 08, inicia el micrófono con permiso y usa
+una fuente autorizada conocida. Repite en silencio y con una pista ausente.
+Compara el líder de la fase 09, la decisión de la 10 y los intentos de la
+12 para cada captura. La fase 12 usa los umbrales guardados, no los controles
+de la 10. No hay etiqueta automática para el micrófono y sus resultados no
+se incorporan al informe. Pulsa **Limpiar** al terminar.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su
