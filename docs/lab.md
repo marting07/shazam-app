@@ -325,6 +325,42 @@ Compara el líder de la fase 09, la decisión de la 10 y los intentos de la
 de la 10. No hay etiqueta automática para el micrófono y sus resultados no
 se incorporan al informe. Pulsa **Limpiar** al terminar.
 
+## 13 · Evaluación a escala
+
+Abre [la comparación](http://127.0.0.1:8765/#scale) tras iniciar el
+[estudio local](../README.md#scale-study-optional). El muestreo reconstruye
+y excluye los IDs de las fases 10, 11 y 12. No descarta que dos archivos
+con distinto nombre compartan audio. **Actualizar** lee el último informe
+sin iniciar otra evaluación. Cada avance representa una pista del catálogo
+y otra ausente. Los datos parciales pueden cambiar mucho.
+
+Las tres reglas comparten los mismos votos iniciales y los umbrales de la
+fase 12. A las seis condiciones de la 11 se suman velocidades de −1 % y
++1 % y cambios de tono de un semitono en ambos sentidos. Los dos primeros
+cambian tiempo y frecuencia. Para los otros se modifica la tasa de muestreo
+y se compensa el tempo con `atempo` de ffmpeg. Esto puede introducir
+artefactos. Cada consulta se recorta o completa con ceros hasta cinco
+segundos. No se añaden nuevas hipótesis al reconocedor.
+
+**ID correcta**, **ID errónea** y **Rechazo de conocida** se calculan sobre
+las pistas conocidas. **Falso positivo** usa las ausentes. Compara cada
+condición por separado: las 2000 consultas previstas no son 2000 pistas
+independientes. El estudio no sustituye una prueba con micrófono.
+
+El tiempo inicial incluye extracción de picos, huellas y búsqueda en el
+índice completo. El total incluye además la decisión y, si se necesitan,
+dos correcciones y búsquedas. Se excluyen la preparación de los efectos,
+la captura, la red y el dibujo. El P95 resume la cola de latencia. La carga
+del equipo y la caché de páginas influyen en ambos tiempos. El índice se
+abre en solo lectura: un directorio en memoria guarda la última entrada de
+cada bloque de 2048 registros para localizar los límites de cada clave.
+
+Para comprobar una captura, indica el ID esperado sin extensión o marca
+**Ausente del catálogo**, usa **Ir al micrófono** y graba con permiso desde
+la fase 08. Vuelve a la 13 para contrastar la decisión adaptativa con tu
+etiqueta. Las demos no se consideran capturas. **Limpiar** borra la etiqueta
+y la decisión de la pestaña.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

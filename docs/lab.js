@@ -791,6 +791,55 @@ function showAdaptive(data){
   row.classList.toggle('active',t===winner);return row;
  }));
 }
+const scaleNames={...Object.fromEntries(Object.entries(fieldCases).map(([k,[label]])=>[k,label])),
+ speed:'Velocidad +2 %',slow1:'Velocidad −1 %',fast1:'Velocidad +1 %',pitchDown:'Tono −1 semitono',pitchUp:'Tono +1 semitono'};
+async function refreshScale(){
+ const button=el('scaleRefresh'),state=el('scaleState'),body=el('scaleBody');
+ button.disabled=true;
+ try{
+  const response=await fetch('/api/scale');
+  if(!response.ok)throw Error('report');
+  const r=await response.json();
+  if(!r){
+   body.hidden=true;state.textContent='Aún no hay un par completo en el informe local.';return;
+  }
+  const label=r.size===r.target?'Estudio completo':'Resultado parcial';
+  state.textContent=label+' · '+fmt(2*r.size)+' de '+fmt(2*r.target)+' pistas · '+fmt(20*r.size)+
+   ' consultas. Pistas por clase: '+r.size+'.';
+  el('scaleProgress').max=r.target;el('scaleProgress').value=r.size;
+  const metric=el('scaleMetric');
+  metric.onchange=()=>el('scaleRows').replaceChildren(...Object.entries(scaleNames).map(([k,name])=>
+   tableRow([name,...r.outcomes[k].map(x=>fmt(100*x[metric.value]/r.size)+' %')])));
+  metric.onchange();
+  el('scaleTimes').replaceChildren(...['firstMs','totalMs'].map((k,i)=>
+   tableRow([i?'Total':'Primer intento',...r.latency[k].map(ms=>fmt(ms)+' ms')])));
+  body.hidden=false;
+ }catch(e){
+  body.hidden=true;state.textContent='Informe no disponible. Comprueba el catálogo y los parámetros.';
+ }finally{button.disabled=false}
+}
+let physicalResult=null;
+function checkPhysical(){
+ const absent=el('physicalAbsent').checked,input=el('physicalId'),state=el('physicalState');
+ input.disabled=absent;
+ if(!physicalResult){state.textContent='Se necesita una captura de cinco segundos, no una demo.';return}
+ if(!absent&&!input.value.trim()){state.textContent='Indica la etiqueta para comprobar el resultado.';return}
+ const winner=physicalResult.trials.find(t=>t.percent===physicalResult.selected);
+ if(!winner){state.textContent=absent?'Rechazo correcto.':'Rechazo de una pista conocida.';return}
+ const verdict=absent?'Falso positivo':input.value.trim()===winner.leader?'Acierto':'ID errónea';
+ state.textContent=verdict+' · La regla adaptativa aceptó '+winner.leader+'.';
+}
+function initScale(){
+ if(liveInfo.scale){
+  el('scaleRefresh').hidden=false;
+  el('scaleRefresh').onclick=refreshScale;
+  refreshScale();
+ }
+ if(liveInfo.adaptive){
+  el('physical').hidden=el('toScale').hidden=false;
+  el('physicalId').oninput=el('physicalAbsent').onchange=checkPhysical;
+ }
+}
 function drawCatalog(){
  if(!catalogReport)return;
  const {candidates,expected,count,ms,empty}=catalogReport;
@@ -924,6 +973,7 @@ async function sendLive(session){
   if(data.catalog){
    showCatalog(data.catalog);
    showAdaptive(data.adaptive||{error:data.catalog.error});
+   if(!session.demo&&data.adaptive?.trials){physicalResult=data.adaptive;checkPhysical()}
    if(session.demo)el('catalogStatus').textContent+=' Demo: '+fieldCases[session.condition][0]+'.';
   }
   session.busy=false;
@@ -947,6 +997,7 @@ function receiveBlock(session,block){
  sendLive(session);
 }
 function clearLive(){
+ physicalResult=null;checkPhysical();
  el('micTime').textContent='0 / 5 s';el('micProgress').value=0;
  el('micState').textContent='Micrófono apagado.';el('micClear').disabled=true;
  liveResults(null);
@@ -1005,6 +1056,7 @@ async function initLive(){
   initJudge();
   initField();
   initAdaptive();
+  initScale();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
@@ -1015,7 +1067,7 @@ async function initLive(){
   el('catalogThreshold').oninput=drawCatalog;
   el('micStop').onclick=()=>stopLive('Detenido. Se conserva el último análisis.');
   el('micEmergency').onclick=el('micStop').onclick;
-  el('micClear').onclick=clearLive;
+  el('micClear').onclick=()=>{el('physicalId').value='';el('physicalAbsent').checked=false;clearLive()};
   const leave=()=>{if(capture)stopLive('Detenido al salir de la pestaña.')};
   document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});
   window.addEventListener('pagehide',leave);

@@ -21,6 +21,7 @@ from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
 from lab_confidence import compare_excerpt, manifest_id, read_audio
 from lab_robustness import CONDITIONS, accelerate, variants
+from lab_scale import CASES
 from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
@@ -111,8 +112,8 @@ class ConfidenceReport(EvaluationReport):
 class RobustnessReport(EvaluationReport):
     outcomes: dict[str, list[Outcomes]]
 
-    def checked(self, folder, confidence, count=2):
-        if set(self.outcomes) != set(CONDITIONS) or any(len(v) != count for v in self.outcomes.values()):
+    def checked(self, folder, confidence, count=2, cases=CONDITIONS):
+        if set(self.outcomes) != set(cases) or any(len(v) != count for v in self.outcomes.values()):
             raise ValueError("Unexpected decisions per condition")
         if (self.margin, self.concentration) != (confidence["margin"], confidence["concentration"]):
             raise ValueError("Decision rules differ between reports")
@@ -122,15 +123,28 @@ class RobustnessReport(EvaluationReport):
 class AdaptiveReport(RobustnessReport):
     version: int
 
-    def checked(self, folder, confidence):
+    def checked(self, folder, confidence, cases=CONDITIONS):
         if self.version != VERSION:
             raise ValueError("Unsupported adaptive rule version")
-        return super().checked(folder, confidence, 3)
+        return super().checked(folder, confidence, 3, cases)
+
+
+class ScaleReport(AdaptiveReport):
+    target: int = Field(ge=1, le=512)
+    latency: dict[str, list[float]]
+
+    def checked(self, folder, confidence):
+        if self.size > self.target or set(self.latency) != {"firstMs", "totalMs"}:
+            raise ValueError("Invalid progress or latency metrics")
+        for pair in self.latency.values():
+            if len(pair) != 2 or not 0 <= pair[0] <= pair[1] < float("inf"):
+                raise ValueError("Expected median and p95 in milliseconds")
+        return super().checked(folder, confidence, CASES)
 
 
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
-               demo_speech=None, adaptive=None):
+               demo_speech=None, adaptive=None, scale_reader=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -205,9 +219,20 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
-                    adaptive=adaptive, demoPeaks=demo_peaks,
+                    adaptive=adaptive, demoPeaks=demo_peaks, scale=scale_reader is not None,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
                     rate=SOURCE_RATE, hop=fp.FINGERPRINT_HOP_LENGTH, size=fp.FINGERPRINT_WINDOW_SIZE)
+
+    @app.get("/api/scale")
+    def scale():
+        if scale_reader is None:
+            return None
+        try:
+            return scale_reader()
+        except FileNotFoundError:
+            return None
+        except (ValueError, OSError):
+            return JSONResponse({"error": "Informe incompatible o no disponible"}, status_code=422)
 
     def recognize(query, final, source):
         frame = live_catalog.analyze(query, catalog_index if final else None, source)
@@ -312,6 +337,7 @@ def main():
     parser.add_argument("--confidence-report", type=Path, help="Local lab_confidence.py report")
     parser.add_argument("--robustness-report", type=Path, help="Paired lab_robustness.py report")
     parser.add_argument("--adaptive-report", type=Path, help="Enable phase 12 with a lab_adaptive.py report")
+    parser.add_argument("--scale-report", type=Path, help="Local, refreshable lab_scale.py report")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
@@ -320,6 +346,8 @@ def main():
     args = parser.parse_args()
     if args.confidence_report and not args.catalog:
         parser.error("--confidence-report requires --catalog")
+    if args.scale_report and not args.adaptive_report:
+        parser.error("--scale-report requires --adaptive-report")
     if (args.robustness_report or args.adaptive_report) and not args.confidence_report:
         parser.error("Evaluation reports require --confidence-report")
     if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
@@ -362,7 +390,15 @@ def main():
         if args.adaptive_report:
             study = AdaptiveReport.model_validate_json(args.adaptive_report.read_bytes())
             adaptive = study.checked(args.catalog, confidence)
+        def read_scale():
+            with args.scale_report.open("rb") as stream:
+                raw = stream.read(65537)
+            if len(raw) > 65536:
+                raise ValueError("Oversized report")
+            return ScaleReport.model_validate_json(raw).checked(args.catalog, confidence)
+
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
+                         scale_reader=read_scale if args.scale_report else None,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,
                          live_catalog=LiveCatalog(live_tracks, start),

@@ -234,6 +234,7 @@
    <div class="metrics" id="micMetrics"></div>
    <p id="micResult"></p>
    <a class="traceLink" href="#adaptive" id="toAdaptive" hidden>Ver decisión adaptativa ↓</a>
+   <a class="traceLink" href="#scale" id="toScale" hidden>Comprobar la captura ↓</a>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
    <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
@@ -358,6 +359,7 @@
    <div class="tag">12　/　Reconocimiento adaptativo</div>
    <h2>Cuando cambia <em>la velocidad.</em></h2>
    <p id="adaptiveIntro">Genera el informe con lab_adaptive.py y añade --adaptive-report al arranque del laboratorio.</p>
+   <a class="traceLink" href="#scale">Resultados a escala ↓</a>
    <div id="adaptiveBody" hidden>
     <div class="fieldGrid" id="warp" hidden>
      <div>
@@ -387,6 +389,42 @@
      <option value="wrong">ID errónea</option><option value="missed">Rechazo de conocida</option>
     </select></label>
     <table><thead><tr><th>Condición</th><th>Original</th><th>Experimental</th><th>Adaptativa</th></tr></thead><tbody id="adaptiveRows"></tbody></table>
+   </div>
+  </div></section>
+  <section id="scale"><div class="wrap">
+   <div class="tag">13　/　Evaluación a escala</div>
+   <h2>¿Cuánto cuesta <em>reconocer?</em></h2>
+   <div class="row">
+    <p id="scaleState" role="status">Para comparar las diez condiciones, inicia el laboratorio con --scale-report.</p>
+    <button id="scaleRefresh" hidden>Actualizar</button>
+   </div>
+   <div id="scaleBody" hidden>
+    <progress id="scaleProgress" aria-label="Pistas evaluadas en pares completos"></progress>
+    <div class="fieldGrid">
+     <div>
+      <label>Métrica <select id="scaleMetric">
+       <option value="correct">ID correcta</option><option value="falseAccept">Falso positivo</option>
+       <option value="wrong">ID errónea</option><option value="missed">Rechazo de conocida</option>
+      </select></label>
+      <table><thead><tr><th>Condición</th><th>Original</th><th>Experimental</th><th>Adaptativa</th></tr></thead><tbody id="scaleRows"></tbody></table>
+     </div>
+     <div>
+      <h3>Tiempo de respuesta</h3>
+      <table><thead><tr><th>Consulta</th><th>Mediana</th><th>P95</th></tr></thead><tbody id="scaleTimes"></tbody></table>
+      <p class="note">El primer intento incluye extracción de huellas y búsqueda. El total incluye las correcciones cuando se necesitan. El 95 % de las consultas tarda aproximadamente el P95 o menos.</p>
+      <p class="note">Cambiar la velocidad modifica el tono y el tiempo. Las pruebas de tono intentan conservar la duración. Las diez versiones de una pista no son diez observaciones independientes.</p>
+     </div>
+    </div>
+   </div>
+   <div id="physical" hidden>
+    <h3>Comprobar una captura real</h3>
+    <p class="note">Indica el ID esperado sin extensión o marca la pista como ausente. La etiqueta solo se compara en esta pestaña y no cambia el estudio.</p>
+    <div class="choices">
+     <label>ID esperada <input id="physicalId" type="text" autocomplete="off" maxlength="255"></label>
+     <label><input id="physicalAbsent" type="checkbox"> Ausente del catálogo</label>
+     <a href="#listen" class="traceLink">Ir al micrófono ↑</a>
+    </div>
+    <p id="physicalState" role="status"></p>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">
