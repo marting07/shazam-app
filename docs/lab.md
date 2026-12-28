@@ -202,6 +202,48 @@ de la tasa de error en canciones desconocidas. El origen se infiere
 por el nombre del WAV sin extensión; otras grabaciones pueden compartir
 contenido. Para el micrófono no hay etiqueta conocida y la opción se desactiva.
 
+## 10 · Confianza y discriminación
+
+Abre [la comparación](http://127.0.0.1:8765/#discrimination) con el índice
+de la fase 09. Ejecuta **Analizar demo** y después **Retirar la pista de la
+demo** en la sección anterior. Compara la altura y la dispersión del primer
+y segundo candidato. Cada barra conserva el máximo de 32 desfases. Los ejes
+verticales son independientes; compara también las cifras. Ambos métodos
+usan el mismo ranking compacto y el umbral original de cinco votos. En un
+empate el original puede aceptar sin discriminar entre los líderes.
+
+La regla experimental solo acepta si también alcanza dos mínimos:
+
+- Ventaja relativa: `100 × (máximo − segundo) / máximo`. Si no hay rival,
+  el segundo vale cero. Sin votos se rechaza.
+- Concentración: `100 × máximo / votos totales del líder`. No es una
+  probabilidad y no depende del número de votos de las demás pistas.
+
+Sin informe se usan 25 % y 1 % como ejemplos. Con un [informe local](../README.md#confidence-experiment-optional),
+**Restaurar regla** recupera el ajuste. Mover los controles no recalcula el
+informe ni cambia la aplicación. El servidor verifica que el identificador
+del manifiesto y los recuentos sean compatibles, no el contenido del audio.
+
+El evaluador elige sin reemplazo dos grupos de igual tamaño. En cada uno
+usa `--per-class` WAV indexados y otros tantos WAV o MP3 con IDs ausentes
+del catálogo. El ID es el nombre sin extensión; una grabación compartida
+entre distintos archivos no queda descartada. Se toma un fragmento aleatorio
+de cinco segundos por pista, sin efectos, usando la misma semilla de selección.
+La primera mitad ajusta las combinaciones de ventaja (10, 25, 50, 75, 90 %)
+y concentración (0,5, 1, 2, 5, 10, 20 %). Se minimiza la suma de ID erróneas,
+rechazos de conocidas y aceptaciones de desconocidas. En empate se prefieren
+menos falsas aceptaciones, menos ID erróneas y luego menores mínimos en ese
+orden. La segunda mitad prueba la regla fija sobre el mismo catálogo completo.
+Comparar estas dos reglas no demuestra que sean mejores que cualquier otro
+umbral de votos. Hace falta otra prueba para evaluar cambios posteriores.
+
+Para investigar coincidencias entre archivos usa `--inspect-pair` y
+`--start-sample`. El análisis local busca la mayor similitud coseno absoluta
+al desplazar cinco segundos de la primera señal sobre la segunda. Informa el
+coseno con su signo y comprueba la igualdad exacta de las muestras mono
+remuestreadas. La coincidencia solo se refiere a ese tramo, no a canciones
+completas. Este caso no se usa para elegir la regla.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

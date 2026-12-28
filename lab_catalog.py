@@ -50,11 +50,18 @@ class Catalog:
         for i in ranking:
             if not scores[i]:
                 break
+            # Keep three profiles so excluding the demo still leaves two competitors.
+            if len(candidates) < 3:
+                bins = np.arange(0, WIDTH, 32)
+                profile = np.maximum.reduceat(votes[i], bins).tolist()
+            else:
+                profile = None
             candidates.append(dict(id=int(i), name=self.names[i], score=int(scores[i]),
-                                   offset=int(votes[i].argmax())-ZERO, votes=int(votes[i].sum())))
+                                   offset=int(votes[i].argmax())-ZERO, votes=int(votes[i].sum()),
+                                   profile=profile))
         expected = self.names.index(source) if source in self.names else None
         return dict(candidates=candidates, expected=expected, count=len(self.names),
-                    empty=self.empty,
+                    empty=self.empty, profileStart=-ZERO, profileStep=32,
                     ms=round(1000 * (perf_counter()-started), 1))
 
     def _vote(self, votes, lo, hi, times):

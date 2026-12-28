@@ -588,10 +588,73 @@ function plotCandidates(rows,threshold){
  g.strokeStyle=coral;g.setLineDash([4,4]);g.beginPath();
  g.moveTo(x(threshold),10);g.lineTo(x(threshold),h-10);g.stroke();
 }
+function plotProfile(id,row){
+ el(id+'Name').textContent=(id==='first'?'1 · ':'2 · ')+(row?.name||'Sin candidato');
+ el(id+'Stats').textContent=row?fmt(row.score)+' de '+fmt(row.votes)+' votos · '+fmt(100*row.score/row.votes)+' % alineados':'Sin votos';
+ const {profileStart,profileStep}=catalogReport,step=liveInfo.hop/liveInfo.rate;
+ const chart=axes(id+'Peak',60,0,Math.max(4,row?.score||0),'s','Votos',-5);
+ if(!row)return;
+ const peak=Math.floor((row.offset-profileStart)/profileStep);
+ row.profile.forEach((n,i)=>{
+  if(!n)return;
+  const start=step*(profileStart+i*profileStep);
+  chart.g.fillStyle=i===peak?coral:blue;
+  chart.g.fillRect(chart.x(start),chart.y(n),Math.max(1,chart.width*step*profileStep/65),Math.max(1,chart.y(0)-chart.y(n)));
+ });
+}
+function judge(){
+ if(!catalogReport)return;
+ const {candidates,expected}=catalogReport,removed=el('catalogExclude').checked&&expected!==null;
+ const [best,next]=removed?candidates.filter(r=>r.id!==expected):candidates;
+ el('judgePanel').hidden=false;
+ el('judgeStatus').textContent=removed?'Origen retirado: una aceptación sería un falso positivo por ID.':
+  expected===null?'Sin etiqueta de origen verificada.':'El origen esperado es '+liveInfo.tracks[0].name+'.';
+ plotProfile('first',best);plotProfile('second',next);
+ const score=best?.score||0,diff=score-(next?.score||0),votes=best?.votes||0;
+ const margin=el('lead').valueAsNumber,focus=el('focusVotes').valueAsNumber;
+ el('leadValue').textContent=fmt(margin)+' %';el('focusValue').textContent=fmt(focus)+' %';
+ metrics('judgeMetrics',[['Máximo',fmt(score)],['Ventaja',score?fmt(100*diff/score)+' %':'Sin datos'],
+  ['Concentración',votes?fmt(100*score/votes)+' %':'Sin datos']]);
+ const reasons=[];
+ if(score<5)reasons.push('menos de 5 votos');
+ if(score&&100*diff<margin*score)reasons.push('ventaja insuficiente');
+ if(votes&&100*score<focus*votes)reasons.push('votos dispersos');
+ const accepted=diff?'Aceptar '+best?.name:'Aceptar en empate';
+ el('decisions').replaceChildren(tableRow(['Original',score>=5?accepted:'Rechazar']),
+  tableRow(['Experimental',reasons.length?'Rechazar':accepted]));
+ el('reason').textContent=reasons.length?'Motivo del rechazo: '+reasons.join(', ')+'.':'Se cumplen los tres mínimos.';
+}
+function initJudge(){
+ const {confidence:r,pair}=liveInfo;
+ el('lead').oninput=el('focusVotes').oninput=judge;
+ el('resetJudge').onclick=()=>{
+  el('lead').value=r?.margin??25;el('focusVotes').value=r?.concentration??1;judge();
+ };
+ el('resetJudge').onclick();
+ if(r){
+  el('study').hidden=false;
+  el('studyInfo').textContent='Cada grupo incluye '+r.size+' pistas conocidas y '+r.size+
+   ' ausentes por ID. La regla ajustada exige 5 votos, '+fmt(r.margin)+' % de ventaja y '+
+   fmt(r.concentration)+' % de concentración. Semilla: '+r.seed+'.';
+  for(const [label,stats] of [['Ajuste',r.training],['Prueba',r.test]]){
+   stats.forEach((s,i)=>el('studyRows').append(tableRow([label+' · '+(i?'Experimental':'Original'),
+    s.correct,s.wrong,s.missed,s.falseAccept+' / '+r.size])));
+  }
+ }
+ if(pair){
+  el('overlapCase').hidden=false;
+  el('overlapInfo').textContent='Caso independiente: '+pair.source+' frente a '+pair.other+'. '+
+   (pair.identical?'Las 220,500 muestras del fragmento alineado son idénticas.':
+    'Las muestras alineadas no son idénticas, incluso si la similitud redondeada se acerca a 1.');
+  metrics('overlapMetrics',[[pair.source,pair.start.toFixed(4)+' s'],[pair.other,pair.match.toFixed(4)+' s'],
+   ['Similitud coseno',pair.cosine.toFixed(6)]]);
+ }
+}
 function drawCatalog(){
  if(!catalogReport)return;
  const {candidates,expected,count,ms,empty}=catalogReport;
  const remove=el('catalogExclude').checked&&expected!==null;
+ judge();
  const rows=remove?candidates.filter(r=>r.id!==expected):candidates;
  const threshold=el('catalogThreshold').valueAsNumber;
  if(!el('catalogThreshold').checkValidity()||!Number.isInteger(threshold)){
@@ -625,6 +688,8 @@ function drawCatalog(){
 }
 function showCatalog(data){
  catalogReport=data&&!data.error?data:null;
+ el('judgePanel').hidden=!catalogReport;
+ el('judgeStatus').textContent=data?.error||(liveInfo.catalogSize?'Usa la demo o completa una captura en vivo.':'Se necesita un catálogo compacto para comparar candidatos.');
  el('catalogReport').hidden=!catalogReport;
  el('catalogExclude').checked=false;
  el('catalogExclude').disabled=data?.expected==null;
@@ -693,7 +758,7 @@ function stopLive(message){
   session.pcm?.fill(0);
  }
  el('micStart').disabled=el('micDemo').disabled=false;
- el('catalogDemo').disabled=!liveInfo.catalogSize;
+ el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
  if(!liveFrame?.catalog)showCatalog(null);
  el('micStop').disabled=true;el('micClear').disabled=false;
  el('micState').textContent=message;
@@ -744,7 +809,8 @@ async function startLive(demo){
  clearLive();
  const s={demo,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
  capture=s;
- el('catalogDemo').disabled=true;
+ el('judgeDemo').disabled=el('catalogDemo').disabled=true;
+ el('judgeStatus').textContent='Procesando la consulta…';
  if(liveInfo.catalogSize)el('catalogStatus').textContent='Esperando el último corte de la fase 08…';
  el('micStart').disabled=el('micDemo').disabled=true;el('micStop').disabled=false;
  if(demo){
@@ -783,12 +849,13 @@ async function initLive(){
   const response=await fetch('/api/live');
   if(!response.ok)throw Error(response.status);
   liveInfo=await response.json();
+  initJudge();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
   el('micDemo').onclick=()=>startLive(true);
-  el('catalogDemo').disabled=!liveInfo.catalogSize;
-  el('catalogDemo').onclick=()=>startLive(true);
+  el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
+  el('judgeDemo').onclick=el('catalogDemo').onclick=()=>startLive(true);
   el('catalogExclude').onchange=drawCatalog;
   el('catalogThreshold').oninput=drawCatalog;
   el('micStop').onclick=()=>stopLive('Detenido. Se conserva el último análisis.');

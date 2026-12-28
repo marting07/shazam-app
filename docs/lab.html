@@ -244,6 +244,7 @@
    <div class="choices">
     <button id="catalogDemo" class="primary" disabled>Probar demo</button>
     <a class="traceLink" href="#listen">Ir al micrófono ↑</a>
+    <a class="traceLink" href="#discrimination">Comparar decisiones ↓</a>
    </div>
    <div id="catalogReport" hidden>
     <div class="row" id="catalogControls">
@@ -265,6 +266,51 @@
     <table><thead><tr><th>Pista</th><th>Votos totales</th><th>Máximo</th><th>Desfase</th></tr></thead><tbody id="catalogTop"></tbody></table>
     <p class="note" id="catalogDetails"></p>
     <p class="note">El margen es la diferencia entre los dos máximos. No representa una probabilidad. Cambiar el umbral aquí no modifica la aplicación.</p>
+   </div>
+  </div></section>
+  <section id="discrimination"><div class="wrap">
+   <div class="tag">10　/　Confianza y discriminación</div>
+   <h2>¿Reconocer o <em>abstenerse?</em></h2>
+   <p>Una pista puede ganar por poco o reunir muchos votos dispersos. Compara los dos primeros candidatos de la fase 09 y exige evidencia adicional antes de aceptar.</p>
+   <div class="choices">
+    <button id="judgeDemo" class="primary" disabled>Analizar demo</button>
+    <a class="traceLink" href="#catalog">Cambiar candidatos ↑</a>
+   </div>
+   <p class="note" id="judgeStatus" role="status"></p>
+   <div id="judgePanel" hidden>
+    <div class="charts">
+     <div><h3 id="firstName"></h3><canvas id="firstPeak" aria-label="Perfil de votos por desfase del líder"></canvas><small id="firstStats"></small></div>
+     <div><h3 id="secondName"></h3><canvas id="secondPeak" aria-label="Perfil de votos por desfase del segundo candidato"></canvas><small id="secondStats"></small></div>
+    </div>
+    <p class="note">Cada barra muestra el máximo de 32 desfases vecinos. Los gráficos tienen escalas verticales independientes. Las decisiones usan el máximo exacto, no la suma del grupo.</p>
+    <div class="bench">
+     <div class="controls">
+      <label>Ventaja mínima <output id="leadValue" for="lead"></output><input id="lead" type="range" min="1" max="100" value="25"></label>
+      <label>Concentración mínima <output id="focusValue" for="focusVotes"></output><input id="focusVotes" type="range" min="0" max="100" step="0.5" value="1"></label>
+      <button id="resetJudge">Restaurar regla</button>
+     </div>
+     <div>
+      <div class="metrics" id="judgeMetrics"></div>
+      <table><thead><tr><th>Regla</th><th>Decisión</th></tr></thead><tbody id="decisions"></tbody></table>
+      <p class="note" id="reason" role="status"></p>
+     </div>
+    </div>
+    <p class="note">Ventaja = (máximo del líder − máximo del segundo) / máximo del líder. Concentración = máximo del líder / todos sus votos. Ambas reglas parten de 5 votos, independientemente del umbral de la fase 09. No son probabilidades.</p>
+   </div>
+   <div id="study" hidden>
+    <h3>Prueba con pistas reservadas</h3>
+    <p id="studyInfo" class="note"></p>
+    <div class="scrollTable"><table>
+     <thead><tr><th>Grupo y regla</th><th>ID correcta</th><th>ID errónea</th><th>Conocida rechazada</th><th>Desconocida aceptada</th></tr></thead>
+     <tbody id="studyRows"></tbody>
+    </table></div>
+    <p class="note">Los controles no alteran esta evaluación. Una muestra pequeña no garantiza la misma tasa en otros catálogos, con ruido o con micrófono.</p>
+   </div>
+   <div id="overlapCase" hidden>
+    <h3>Dos IDs, ¿el mismo fragmento?</h3>
+    <p class="note" id="overlapInfo"></p>
+    <div id="overlapMetrics" class="metrics"></div>
+    <p class="note">La similitud coseno compara muestras alineadas, no huellas. Cerca de 1 indica ondas muy parecidas en esos cinco segundos. No prueba que ambas pistas completas sean idénticas.</p>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">
