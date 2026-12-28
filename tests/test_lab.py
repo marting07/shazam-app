@@ -5,8 +5,8 @@ import unittest
 import numpy as np
 
 import fingerprint as fp
-from lab_experiment import (MAX_PEAKS, SOURCE_RATE, Settings, experiment, pair_peaks,
-                            samples, select_peaks, spectrum)
+from lab_experiment import (MAX_PEAKS, SOURCE_RATE, Settings, experiment, index_tracks,
+                            pair_peaks, query_index, samples, select_peaks, spectrum)
 
 
 class ExperimentTests(unittest.TestCase):
@@ -70,6 +70,48 @@ class ExperimentTests(unittest.TestCase):
         self.assertEqual(groups[0][0][1], (2 << 24) | (2 << 12))
         self.assertEqual(summary, {"total": 3, "distinct": 1, "repeated": 2,
                                    "merged": 1, "packedBytes": 15})
+
+
+class IndexTests(unittest.TestCase):
+    def test_repeated_postings_and_offsets_agree_with_original_scorer(self):
+        data = {"pairs": [[[1, 101], [2, 101]], [[2, 102]], []]}
+        postings = {101: [(0, 4), (0, 4), (1, 8)], 102: [(0, 8), (1, 12)], 999: [(1, 0)]}
+        index = query_index(data, ([], postings))
+        self.assertEqual(index["keys"], 3)
+        self.assertEqual(set(index["postings"]), {"101", "102"})
+        self.assertEqual(index["postings"]["101"], postings[101])
+        db = fp.FingerprintDB()
+        db.hash_table = postings
+        self.assertEqual(db._score_tracks([(101, 6), (101, 6), (102, 10)]), {0: 5, 1: 3})
+
+    def test_index_keeps_identical_candidates_and_no_hit_queries(self):
+        cfg = Settings()
+        audio = samples(cfg, None, cfg.rate)
+        catalog, postings = index_tracks(cfg, [("A", audio), ("B", audio)])
+        data = experiment(cfg, None)
+        pairs = [(h, t) for (t, _), group in zip(data["peaks"], data["pairs"]) for _, h in group]
+        self.assertEqual([item["count"] for item in catalog], [len(pairs)]*2)
+        db = fp.FingerprintDB()
+        db.hash_table = postings
+        scores = db._score_tracks(pairs)
+        self.assertGreaterEqual(scores[0], len(pairs))
+        self.assertEqual(scores[0], scores[1])
+        empty = index_tracks(cfg, [("silence", np.zeros_like(audio))])
+        self.assertEqual(query_index(data, empty)["postings"], {})
+
+    def test_offset_from_longer_reference(self):
+        cfg = Settings(source="clip", size=4096, hop=512)
+        audio = np.random.default_rng(42).normal(0, .06, SOURCE_RATE*2).astype(np.float32)
+        start = cfg.hop*24
+        query = experiment(cfg, audio[start:start+SOURCE_RATE])
+        index = query_index(query, index_tracks(cfg, [("A", audio)]))
+        votes = {}
+        for (time, _), group in zip(query["peaks"], query["pairs"]):
+            for _, token in group:
+                for _, reference in index["postings"].get(str(token), []):
+                    delta = reference-time
+                    votes[delta] = votes.get(delta, 0)+1
+        self.assertEqual(max(votes, key=votes.get), 24)
 
 
 @unittest.skipUnless(find_spec("fastapi") and find_spec("uvicorn"), "Install requirements-lab.txt")

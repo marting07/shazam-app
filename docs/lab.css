@@ -49,7 +49,7 @@ button[aria-pressed=true]{background:var(--action);border-color:var(--action);co
 :disabled{cursor:default;opacity:.5}
 :focus-visible{outline:3px solid #fcac4e;outline-offset:3px}
 section{padding:clamp(48px,5vw,80px) 0}
-#peaks,#comparison{background:linear-gradient(125deg,#f6f9ff,#edf2fc);border-block:1px solid #dde6f8}
+#peaks,#index,#comparison{background:linear-gradient(125deg,#f6f9ff,#edf2fc);border-block:1px solid #dde6f8}
 h2{font-size:clamp(36px,3.9vw,64px);margin:16px 0 24px}
 h3{font-size:22px;letter-spacing:-.03em;margin:0}
 .bench{display:grid;grid-template-columns:minmax(235px,27%) minmax(0,1fr);gap:5%;margin-top:28px}
@@ -84,7 +84,33 @@ table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:
 td,th{padding:14px 4px;border-bottom:1px solid var(--rule)}
 th{font-size:15px;color:var(--dim)}
 td:first-child,th:first-child{text-align:left}
-tbody tr:last-child{color:var(--blue)}
+#comparison tbody tr:last-child,#ranking tr.active{color:var(--blue)}
+.traceLink{display:inline-block;margin-top:15px;color:var(--blue)}
+.traceLink:hover{color:var(--ink);text-decoration:underline}
+.slider{display:flex;align-items:center;gap:14px;flex:1;min-width:200px}
+.slider input{min-width:90px}
+#exclude{accent-color:var(--blue)}
+#lookupTitle,#progressText{margin:18px 0;overflow-wrap:anywhere}
+.scrollTable{overflow-x:auto;min-height:220px;margin:16px 0}
+.scrollTable td{padding:9px 4px}
+#index td,#ranking td,#selectedTrack{overflow-wrap:anywhere}
+#ranking tr.active{background:var(--paper)}
+#progress{margin-top:20px}
+#transport .primary{color:white;border:none;padding:11px 22px}
+#transport label{margin-left:auto}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.charts canvas{height:265px;margin:16px 0}
+#verdict{color:var(--blue);font-size:21px;margin-top:24px;overflow-wrap:anywhere}
+#budget{color:#a23e1a;font-size:15px}
+#track{max-width:220px}
+@media(max-width:1100px){nav{gap:14px;font-size:14px}.outline{padding:8px}.brand{font-size:20px;gap:8px}}
+@media(max-width:900px){
+ .charts{grid-template-columns:100%;gap:10px}.charts canvas{height:210px}
+ #transport label{margin-left:0}
+ #index .row,#transport{gap:6px}
+ #index button,#transport button{padding:8px;font-size:13px}
+ #index .slider{flex-basis:100%}
+}
 footer .row{padding-block:32px;color:#c1cce0;font-size:15px}
 @media(max-width:1040px){
  .wrap{width:90%}nav,.actions{gap:16px}.bench{gap:3%}

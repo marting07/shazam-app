@@ -41,12 +41,16 @@ class Settings:
     time_step: int = 1
 
 
+def at_rate(clip, rate):
+    if rate == SOURCE_RATE:
+        return clip.copy()
+    divisor = gcd(rate, SOURCE_RATE)
+    return signal.resample_poly(clip, rate // divisor, SOURCE_RATE // divisor)
+
+
 def samples(cfg, clip, rate):
     if cfg.source == "clip":
-        if rate == SOURCE_RATE:
-            return clip.copy()
-        divisor = gcd(rate, SOURCE_RATE)
-        return signal.resample_poly(clip, rate // divisor, SOURCE_RATE // divisor)
+        return at_rate(clip, rate)
     t = np.arange(rate) / rate
     phase = np.deg2rad(cfg.phase)
 
@@ -131,6 +135,28 @@ def reference(audio):
     points = fp._compute_constellation_map(audio, SOURCE_RATE)
     hashes = fp._generate_hashes(points)
     return {"peaks": len(points), "pairs": len(hashes), "distinct": len({h for h, _ in hashes})}
+
+
+def index_tracks(cfg, tracks):
+    """Build the lab's in-memory inverted index. Preserve every occurrence."""
+    postings, catalog = {}, []
+    for track_id, (name, audio) in enumerate(tracks):
+        peaks, stats = select_peaks(spectrum(audio, cfg), cfg)
+        groups, summary = pair_peaks(peaks, cfg)
+        for (time, _), group in zip(peaks, groups):
+            for _, token in group:
+                postings.setdefault(token, []).append((track_id, time))
+        catalog.append({"name": name, "seconds": len(audio)/cfg.rate,
+                        "count": summary["total"], "limited": stats["limited"]})
+    return catalog, postings
+
+
+def query_index(data, index):
+    """Send only the postings needed by this query, once per distinct key."""
+    catalog, postings = index
+    keys = {token for group in data["pairs"] for _, token in group}
+    return {"catalog": catalog, "keys": len(postings),
+            "postings": {str(h): postings[h] for h in keys if h in postings}}
 
 
 def experiment(cfg, clip, baseline=None):

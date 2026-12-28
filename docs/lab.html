@@ -18,7 +18,7 @@
   <button id="menu" aria-controls="links" aria-expanded="false">Menú</button>
   <nav id="links" aria-label="Secciones">
    <a href="#signal">Señal</a><a href="#peaks">Constelación</a><a href="#pairs">Huellas</a>
-   <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo ↗</a>
+   <a href="#index">Índice</a><a href="#recognition">Reconocimiento</a>
    <a class="outline" href="https://github.com/marting07/shazam-app">GitHub　↗</a>
   </nav>
  </div></header>
@@ -27,8 +27,8 @@
    <div>
     <div class="tag">MiniShazam · Laboratorio de audio</div>
     <h1>De la onda a <em>la huella.</em></h1>
-    <p>Experimenta con un segundo de sonido. Cambia su espectro, elige los picos y descubre cómo dos puntos se convierten en una huella.</p>
-    <div class="actions"><a class="primary" href="#signal">Experimentar　↓</a><a href="#pairs">Ver huellas　↘</a></div>
+    <p>Experimenta con un segundo de sonido. Sigue cada huella por el índice y descubre cómo los votos revelan la pista de origen.</p>
+    <div class="actions"><a class="primary" href="#signal">Experimentar　↓</a><a href="#recognition">Ver los votos　↘</a></div>
    </div>
    <figure><canvas id="ribbon" aria-label="Proyección artística de la señal actual"></canvas>
     <figcaption id="live">Preparando la señal…</figcaption>
@@ -98,10 +98,59 @@
      <p id="coords" class="note"></p>
      <div class="bits" id="bits"></div>
      <output id="token"></output>
+     <a class="traceLink" href="#index">Buscar esta huella en el índice ↓</a>
      <div class="metrics" id="collisions"></div>
      <p class="note">Una clave repetida no implica un error. Puede venir del mismo patrón o de redondear celdas distintas al mismo grupo. El tamaño estima solo claves de 36 bits en 5 bytes, sin tiempos, IDs ni objetos de Python.</p>
     </div>
    </div>
+  </div></section>
+  <section id="index"><div class="wrap">
+   <div class="tag">04　/　Índice invertido</div>
+   <h2>Una clave, <em>muchas pistas.</em></h2>
+   <p>El índice guarda la pista y el tiempo de cada aparición. Busca la clave de la fase 03 o elige otra huella. Cada fila aporta un voto. Una clave compartida por muchas pistas distingue menos entre ellas.</p>
+   <div class="row">
+    <label class="slider">Huella <input id="lookup" type="range" min="1" max="1" value="1"></label>
+    <button id="matchKey">Siguiente con votos</button>
+    <label><input id="exclude" type="checkbox"> Excluir origen de la búsqueda</label>
+   </div>
+   <output id="lookupTitle"></output>
+   <div id="indexMetrics" class="metrics"></div>
+   <div class="scrollTable"><table>
+    <thead><tr><th>Pista (veces)</th><th>Tiempo</th><th>Pista − consulta</th><th>Desfase</th></tr></thead>
+    <tbody id="postings"></tbody>
+   </table></div>
+   <div class="row">
+    <button id="earlier" aria-label="Página anterior de apariciones">←</button>
+    <small id="pageCount"></small>
+    <button id="later" aria-label="Página siguiente de apariciones">→</button>
+    <button id="traceTo">Acumular hasta aquí ↓</button>
+   </div>
+   <p id="indexInfo" class="note"></p>
+   <p class="note">El índice temporal conserva las referencias limpias con los ajustes experimentales. Excluir el origen afecta a las fases 04 y 05, sin cambiar las claves almacenadas.</p>
+  </div></section>
+  <section id="recognition"><div class="wrap">
+   <div class="tag">05　/　Reconocimiento paso a paso</div>
+   <h2>¿Dónde <em>coinciden?</em></h2>
+   <p>Procesa las huellas por tiempo de ancla. Una diagonal significa que varios pares apuntan al mismo inicio. Su altura en el histograma determina la puntuación.</p>
+   <div class="choices" id="transport">
+    <button id="play" class="primary">Reproducir</button>
+    <button id="restart">Inicio</button>
+    <button id="stepBack" aria-label="Huella anterior">−1</button>
+    <button id="stepNext" aria-label="Huella siguiente">+1</button>
+    <button id="finish">Final</button>
+    <label>Huellas/s <select id="speed"><option>1</option><option>25</option><option selected>250</option><option>1000</option><option>5000</option></select></label>
+   </div>
+   <input id="progress" type="range" min="0" max="1" value="0" aria-label="Huellas procesadas">
+   <div class="row"><output id="progressText"></output><button id="inspectKey">Inspeccionar huella ↑</button></div>
+   <p id="budget" role="status"></p>
+   <div class="charts">
+    <div><h3>Consulta × pista</h3><canvas id="diagonal" aria-label="Tiempo de la consulta frente al de la pista en segundos"></canvas></div>
+    <div><h3>Desfase × votos</h3><canvas id="votes" aria-label="Votos por desfase en segundos"></canvas></div>
+   </div>
+   <div class="row"><p class="note" id="selectedTrack"></p><label>Gráficos <select id="track"><option value="leader">Seguir al líder</option></select></label></div>
+   <table><thead><tr><th>Pista</th><th>Votos totales</th><th>Máximo</th><th>Inicio</th></tr></thead><tbody id="ranking"></tbody></table>
+   <p id="verdict" role="status"></p>
+   <p class="note">La reproducción simula el orden de búsqueda, no la captura en directo. El tiempo del ancla no mide la duración mínima para reconocer una pista. Los votos no son probabilidades.</p>
   </div></section>
   <section id="comparison"><div class="wrap">
    <div class="tag">Control　/　MiniShazam v2</div>
@@ -111,6 +160,6 @@
    <p class="note">Los recuentos sirven para comparar densidad y repetición. No miden precisión de reconocimiento.</p>
   </div></section>
  </main>
- <footer><div class="wrap row">MiniShazam · Cálculo local <a href="#signal">Volver a la señal ↑</a></div></footer>
+ <footer><div class="wrap row">MiniShazam · Cálculo local <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo ↗</a><a href="#signal">Volver a la señal ↑</a></div></footer>
 </body>
 </html>

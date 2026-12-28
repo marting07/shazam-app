@@ -2,8 +2,8 @@
 
 Sigue el [arranque local](../README.md#interactive-lab-optional). La interfaz
 envía parámetros a FastAPI y dibuja el resultado calculado en Python. No usa
-servicios externos, micrófono ni carga de archivos desde el navegador. El WAV
-se lee al arrancar y solo se conserva el segundo elegido en memoria. Para
+servicios externos, micrófono ni carga de archivos desde el navegador. La consulta
+dura un segundo. Se conservan hasta tres segundos por pista en memoria. Para
 cambiar de pista, detén el servidor y arráncalo con otro `--wav`. Usa `--port`
 si el puerto predeterminado está ocupado.
 
@@ -53,6 +53,45 @@ Agrupar filas y saltos aplica división entera antes de empaquetar
 La cifra por agrupación cuenta cuántas claves distintas se pierden respecto a
 esos mismos pares sin cuantizar. Los bytes estiman solo el almacenamiento
 compacto del entero, no el consumo real del índice.
+
+## 04 · Índice invertido
+
+Los WAV se leen al arrancar. La referencia de origen contiene hasta tres
+segundos e intenta situar la consulta a un segundo de su comienzo, sin salirse
+del archivo. En los tonos, la referencia es la señal sintética limpia de un
+segundo. Para las demás pistas se toman los primeros tres segundos como máximo.
+Usa hasta tres opciones `--compare` o las demos B y C por defecto. Los archivos
+repetidos por ruta se omiten. El número junto al nombre distingue pistas homónimas.
+
+La API recalcula un índice experimental en memoria con los mismos parámetros
+de análisis y emparejamiento. El ruido afecta solo a la consulta. Solo se envían
+las listas de apariciones de claves de la consulta. Cada aparición almacena
+pista y tiempo de ancla. La estimación de espacio supone 5 bytes por clave
+y 4 por aparición, sin medir el diccionario ni la memoria real de Python.
+
+Pulsa una huella en la fase 03 o mueve el control de la fase 04. La cobertura
+es la fracción de pistas incluidas que contienen la clave, no una probabilidad
+de acierto. La diferencia entre las columnas de aparición y de consulta es el
+desfase propuesto en saltos. No es el intervalo entre los dos picos del par.
+
+## 05 · Reconocimiento
+
+**Acumular hasta aquí** incluye la huella seleccionada. **Reproducir** avanza
+por orden de ancla, no reproduce audio. Cada aparición aporta un voto por
+pista y desfase exacto. El máximo por pista es su puntuación. Las coordenadas
+idénticas se dibujan una sola vez pero conservan la multiplicidad de los votos.
+La tabla ordena empates por ID y señala empates en el primer puesto. Los
+gráficos siguen al líder o a la pista elegida. **Inspeccionar huella** vuelve
+a la última clave procesada. Retroceder reconstruye los votos desde cero.
+
+El recorrido se detiene antes de superar 200 000 votos y anuncia si el
+resultado es parcial. El tiempo de ancla no mide latencia ni la duración de
+audio necesaria: la consulta completa se analiza antes de iniciar el recorrido.
+El desfase se mide desde el inicio del extracto de referencia, no del WAV completo.
+
+Con los tres WAV del ejemplo del README, selecciona **WAV local** y **Final**.
+Después excluye el origen y repite. Un candidato equivocado puede superar el
+umbral de cinco votos. No uses este ensayo como calibración de la app.
 
 ## Referencia
 
