@@ -43,6 +43,10 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual([c["id"] for c in result["candidates"]], [0, 1])
             self.assertEqual({c["id"]: c["score"] for c in result["candidates"]}, expected)
             self.assertEqual(result["candidates"][0]["offset"], -3)
+            for candidate in result["candidates"]:
+                peak = (candidate["offset"] - result["profileStart"]) // result["profileStep"]
+                self.assertEqual(candidate["profile"][peak], candidate["score"])
+                self.assertEqual(max(candidate["profile"]), candidate["score"])
             self.assertEqual(catalog.search([])["candidates"], [])
             clip = fp.to_mono_float32(audio)
             live = LiveCatalog([("a", clip, 0)])

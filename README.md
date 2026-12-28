@@ -66,6 +66,26 @@ Use unique stems and rebuild after changing the WAVs. The builder accepts
 The initial disk read can take several seconds. See the [guide](docs/lab.md)
 for the scoring limits and how to interpret a simulated exclusion.
 
+### Confidence experiment (optional)
+
+Use [phase 10](http://127.0.0.1:8765/#discrimination) to compare the five-vote
+baseline with a rule requiring a relative lead and concentrated votes. For a
+reproducible study, use trusted local files, an existing compact catalog and
+a **new** report path. MP3 inputs require ffmpeg. No audio is downloaded.
+
+```bash
+python lab_confidence.py --catalog data/db/lab_catalog_999_v1 \
+  --known data/subsets/fma_small_1000_wav --unknown data/public/fma_small \
+  --seed 1042 --per-class 12 --output data/results/confidence.json
+python lab_server.py --catalog data/db/lab_catalog_999_v1 \
+  --confidence-report data/results/confidence.json \
+  --wav data/subsets/fma_small_1000_wav/000/000200.wav --start 5.294
+```
+
+To inspect a pair independently, append `--inspect-pair FIRST.wav SECOND.wav`
+and `--start-sample N` to the server command. This aligns a five-second
+excerpt starting at sample N (44.1 kHz). The desktop app is unchanged.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

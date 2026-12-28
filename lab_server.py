@@ -17,6 +17,7 @@ import uvicorn
 import fingerprint as fp
 from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
+from lab_confidence import compare_excerpt, manifest_id
 from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
@@ -69,8 +70,37 @@ class CalibrationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class Outcomes(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    correct: int = Field(ge=0)
+    wrong: int = Field(ge=0)
+    missed: int = Field(ge=0)
+    falseAccept: int = Field(ge=0)
+    rejected: int = Field(ge=0)
+
+
+class ConfidenceReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    manifest: str
+    seed: int
+    size: int = Field(ge=1, le=512)
+    margin: int = Field(ge=1, le=100)
+    concentration: float = Field(gt=0, le=100)
+    training: list[Outcomes] = Field(min_length=2, max_length=2)
+    test: list[Outcomes] = Field(min_length=2, max_length=2)
+
+    def checked(self, folder):
+        if self.manifest != manifest_id(folder):
+            raise ValueError("Report does not match catalog manifest")
+        for row in self.training + self.test:
+            if (row.correct + row.wrong + row.missed != self.size
+                    or row.falseAccept + row.rejected != self.size):
+                raise ValueError("Inconsistent confidence report")
+        return self.model_dump(exclude={"manifest"})
+
+
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
-               live_catalog=None, catalog_index=None):
+               live_catalog=None, catalog_index=None, confidence=None, pair=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -130,6 +160,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     @app.get("/api/live")
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
+                    confidence=confidence, pair=pair,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
                     rate=SOURCE_RATE, hop=fp.FINGERPRINT_HOP_LENGTH, size=fp.FINGERPRINT_WINDOW_SIZE)
 
@@ -221,9 +252,14 @@ def main():
                         help="Additional trusted WAV (repeat up to three times)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--catalog", type=Path, help="Trusted packed lab index folder (read only)")
+    parser.add_argument("--confidence-report", type=Path, help="Local lab_confidence.py report")
+    parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
+    parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
     parser.add_argument("--calibration-dir", type=Path,
                         help="Trusted folder with at least 24 WAVs for independent calibration")
     args = parser.parse_args()
+    if args.confidence_report and not args.catalog:
+        parser.error("--confidence-report requires --catalog")
     if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
         parser.error("Use a port in 1024..65535 and a nonnegative start time")
     _, audio = fp.FingerprintDB._load_audio_mono_float32(str(args.wav))
@@ -251,10 +287,16 @@ def main():
     if not np.isfinite(excerpt).all():
         parser.error("The reference contains non-finite audio")
     try:
+        comparison = compare_excerpt(*args.inspect_pair, args.start_sample) if args.inspect_pair else None
+        confidence = None
+        if args.confidence_report:
+            report = ConfidenceReport.model_validate_json(args.confidence_report.read_bytes())
+            confidence = report.checked(args.catalog)
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,
                          live_catalog=LiveCatalog(live_tracks, start),
+                         confidence=confidence, pair=comparison,
                          catalog_index=Catalog(args.catalog) if args.catalog else None)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))

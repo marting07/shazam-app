@@ -108,6 +108,12 @@ correcto de `verify` emitido por GitHub Actions.
   no lo reemplaces mientras esté en uso. Los resultados pueden incluir el
   nombre sin extensión y los votos de todas las pistas con coincidencias.
   No uses índices externos: la comprobación del formato no autentica los datos.
+- La fase 10 procesa archivos locales de confianza. Solo la consola selecciona
+  las carpetas, el informe y las pistas que se comparan. Los MP3 se decodifican
+  en memoria mediante ffmpeg. Mantén informes y registros en `data/results/`;
+  el registro incluye IDs y posiciones. La interfaz muestra estadísticas,
+  perfiles de votos y, si se configura, los nombres sin extensión de dos pistas
+  con sus tiempos de alineación. No se envían muestras de esa comparación.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
