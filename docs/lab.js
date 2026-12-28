@@ -818,6 +818,83 @@ async function refreshScale(){
   body.hidden=true;state.textContent='Informe no disponible. Comprueba el catálogo y los parámetros.';
  }finally{button.disabled=false}
 }
+let tuningResult=null,tuningMode='pitch',tuningRevision=0;
+function drawTuning(){
+ if(!liveInfo?.tuning)return;
+ const {g,w,h}=surface('tunePlot'),left=w<400?70:108,span=w-left-56;
+ const rows=tuningResult?.candidates||[];
+ g.font='12px Menlo,monospace';g.textAlign='center';
+ for(const value of [0,.2,.4,.6,.8,1]){
+  const x=left+span*value;
+  g.fillStyle=value===.4?gold:'#d4e3ff';g.fillText(fmt(value),x,22);
+  g.strokeStyle=value===.4?gold:'#30487a';
+  g.beginPath();g.moveTo(x,32);g.lineTo(x,h-12);g.stroke();
+ }
+ if(!rows.length){
+  g.fillStyle='#d4e3ff';g.fillText(tuningResult?'Sin candidatos':'Analiza el fragmento',w/2,h/2);return;
+ }
+ g.textAlign='left';
+ rows.forEach((row,i)=>{
+  const y=54+i*43,width=span*Math.max(0,row.score);
+  g.fillStyle='#e4edff';g.fillText(row.name,10,y+4,left-16);
+  g.fillStyle=i?blue:tuningResult.accepted?mint:coral;
+  g.fillRect(left,y-9,width,18);g.fillText(row.score.toFixed(3),left+width+5,y+4);
+ });
+}
+function showTuning(data,label){
+ if(!liveInfo?.tuning)return;
+ tuningResult=data;
+ drawTuning();
+ const best=data?.candidates[0];
+ el('tuneEvidence').hidden=!best;
+ el('tuneState').textContent=label+(data?(data.accepted?' · Aceptar '+best.name:' · Rechazar'):'');
+ el('tuneTiming').textContent=data?'Selección: '+fmt(data.shortlistMs)+' ms · Total: '+fmt(data.totalMs)+' ms.':'';
+ metrics('tuneMetrics',best?[
+  ['Velocidad estimada',best.speed.toFixed(2)+' %'],['Tono en semitonos',best.semitones.toFixed(2)],
+  ['Inicio estimado',fmt(best.offset)+' s'],['Puntuación',best.score.toFixed(3)],['Ventaja',data.gap.toFixed(3)]
+ ]:[]);
+}
+function initTuning(){
+ if(!liveInfo.tuning)return;
+ el('tuneBody').hidden=el('toTuning').hidden=false;
+ el('tuneIntro').textContent='El índice compara un segundo a la vez en '+fmt(liveInfo.catalogSize)+
+  ' pistas y alinea hasta seis candidatas. Prueba el WAV '+liveInfo.tracks[0].name+' sin micrófono. El buscador solo recibe el audio modificado.';
+ const amount=el('tuneAmount'),button=el('tuneRun');
+ amount.oninput=()=>{
+  tuningRevision++;
+  const value=amount.valueAsNumber/10;
+  el('tuneValue').textContent=fmt(value)+(tuningMode==='speed'?' %':Math.abs(value)===1?' semitono':' semitonos');
+  showTuning(null,'Pulsa Identificar fragmento para probar el ajuste.');
+ };
+ for(const b of el('tuneMode').children)b.onclick=()=>{
+  tuningMode=b.dataset.mode;
+  for(const other of el('tuneMode').children)other.setAttribute('aria-pressed',b===other);
+  amount.max=tuningMode==='pitch'?10:40;amount.min=-Number(amount.max);
+  amount.value=tuningMode==='pitch'?10:15;amount.oninput();
+ };
+ amount.oninput();
+ button.onclick=async()=>{
+  const version=++tuningRevision;
+  button.disabled=true;showTuning(null,'Buscando…');
+  try{
+   const response=await fetch('/api/tuning',{method:'POST',headers:{'Content-Type':'application/json','X-Lab':'1'},
+    body:JSON.stringify({kind:tuningMode,tenths:amount.valueAsNumber})});
+   const data=await response.json();
+   if(version===tuningRevision)showTuning(response.ok?data:null,response.ok?'Demo':data.error||'No disponible');
+  }catch(e){if(version===tuningRevision)showTuning(null,'No se pudo analizar la demo.')}
+  finally{button.disabled=!!capture}
+ };
+ const r=liveInfo.tuningReport;
+ if(!r)return;
+ el('tuneStudy').hidden=false;
+ el('tuneSample').textContent=fmt(20*r.size)+' consultas sobre '+r.size+' pistas conocidas y '+r.size+' ausentes. Cada pista se prueba en diez condiciones.';
+ const metric=el('tuneMetric');
+ metric.onchange=()=>el('tuneRows').replaceChildren(...Object.entries(scaleNames).map(([k,name])=>
+  tableRow([name,...[r.baseline.outcomes[k][2],r.outcomes[k]].map(x=>fmt(100*x[metric.value]/r.size)+' %')])));
+ metric.onchange();
+ el('tuneTimes').replaceChildren(...[r.baseline.latency.totalMs,r.latency].map((pair,i)=>
+  tableRow([i?'Espectral':'Adaptativa',...pair.map(ms=>fmt(ms)+' ms')])));
+}
 let physicalResult=null;
 function checkPhysical(){
  const absent=el('physicalAbsent').checked,input=el('physicalId'),state=el('physicalState');
@@ -950,6 +1027,7 @@ function stopLive(message){
  el('micStart').disabled=el('micDemo').disabled=false;
  el('demoCase').disabled=false;
  el('speedDemo').disabled=false;
+ el('tuneRun').disabled=false;
  el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
  if(!liveFrame?.catalog)showCatalog(null);
  if(liveInfo.adaptive&&!liveFrame?.adaptive)showAdaptive({error:message});
@@ -970,6 +1048,7 @@ async function sendLive(session){
   const data=await response.json();
   if(capture!==session)return;
   liveResults(data,n===session.total);
+  if(data.tuning)showTuning(data.tuning,session.demo?'Demo de la fase 08':'Micrófono');
   if(data.catalog){
    showCatalog(data.catalog);
    showAdaptive(data.adaptive||{error:data.catalog.error});
@@ -997,6 +1076,7 @@ function receiveBlock(session,block){
  sendLive(session);
 }
 function clearLive(){
+ tuningRevision++;showTuning(null,'Pulsa Identificar fragmento para probar el ajuste.');
  physicalResult=null;checkPhysical();
  el('micTime').textContent='0 / 5 s';el('micProgress').value=0;
  el('micState').textContent='Micrófono apagado.';el('micClear').disabled=true;
@@ -1011,6 +1091,7 @@ async function startLive(demo,condition='clean'){
  capture=s;
  el('demoCase').disabled=true;
  el('speedDemo').disabled=true;
+ el('tuneRun').disabled=true;
  if(liveInfo.adaptive)el('adaptiveState').textContent='Analizando la consulta de la fase 08…';
  el('judgeDemo').disabled=el('catalogDemo').disabled=true;
  el('judgeStatus').textContent='Procesando la consulta…';
@@ -1057,6 +1138,7 @@ async function initLive(){
   initField();
   initAdaptive();
   initScale();
+  initTuning();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
@@ -1125,6 +1207,7 @@ function init(data){
    drawCatalog();
    drawField();
    drawWarp();
+   drawTuning();
   },80);
  });
  setLayer('both');sync();

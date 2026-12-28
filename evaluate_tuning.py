@@ -1,0 +1,98 @@
+"""Replay a completed phase 13 plan against the independent tuning index."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import random
+from time import perf_counter
+
+import numpy as np
+
+from lab_confidence import LENGTH, manifest_id, read_audio, select_tracks
+from lab_scale import CASES, cases, previous_ids, save
+from lab_tuning import TuningIndex, VERSION
+
+
+def sources(plan, known, unknown, names):
+    groups = []
+    for folder, extensions in ((known, {".wav"}), (unknown, {".wav", ".mp3"})):
+        files = {}
+        for path in folder.rglob("*"):
+            if path.suffix in extensions and path.is_file():
+                if path.stem in files:
+                    raise ValueError("Duplicate source ID")
+                files[path.stem] = path
+        groups.append(files)
+    paths = []
+    for i, (name, size, modified) in enumerate(plan["inputs"]):
+        path = groups[i % 2].get(name)
+        if (not path or (name in names) != (i % 2 == 0)
+                or path.stat().st_size != size or path.stat().st_mtime_ns != modified):
+            raise ValueError("Sources differ from phase 13")
+        paths.append(path)
+    if len(set(paths)) != len(paths):
+        raise ValueError("Duplicate plan entry")
+    return paths
+
+
+def outcome(result, expected):
+    if expected is None:
+        return "falseAccept" if result["accepted"] else "rejected"
+    if not result["accepted"]:
+        return "missed"
+    return "correct" if result["candidates"][0]["name"] == expected else "wrong"
+
+
+def run(args):
+    plan = json.loads((args.study/"plan.json").read_text())
+    baseline = json.loads((args.study/"report.json").read_text())
+    speech = read_audio(args.speech)
+    if (plan["manifest"] != manifest_id(args.catalog) or plan["manifest"] != baseline["manifest"]
+            or plan["voice"] != hashlib.sha256(speech.tobytes()).hexdigest()
+            or plan["cases"] != list(CASES) or plan["seed"] != baseline["seed"]
+            or not 1 <= baseline["size"] == baseline["target"] <= 512
+            or len(plan["inputs"]) != 2*baseline["size"]):
+        raise ValueError("Expected matching inputs and complete phase 13 study")
+    started = perf_counter()
+    index = TuningIndex(args.catalog, args.index)
+    paths = sources(plan, args.known, args.unknown, index.names)
+    seed_base = plan["seed"]
+    if args.holdout_reports:
+        args.confidence, args.robustness, args.adaptive = args.holdout_reports
+        excluded, _ = previous_ids(index, args)
+        excluded.update(p.stem for p in paths)
+        seed_base = 1401
+        paths = select_tracks(index.names, args.known, args.unknown, 15, random.Random(seed_base),
+                              exclude=excluded)
+    args.output.mkdir(parents=True, mode=0o700)
+    save(args.output/"inputs.json", [p.stem for p in paths])
+    totals = {k: dict(correct=0, wrong=0, missed=0, falseAccept=0, rejected=0) for k in CASES}
+    times = []
+    for i, path in enumerate(paths):
+        audio = read_audio(path)
+        seed = seed_base+i
+        start = random.Random(seed).randint(0, len(audio)-LENGTH)
+        rows = {}
+        for k, clip in cases(audio[start:start+LENGTH], speech, seed):
+            result = index.search(clip)
+            result["outcome"] = outcome(result, path.stem if i%2 == 0 else None)
+            totals[k][result["outcome"]] += 1
+            times.append(result["totalMs"])
+            rows[k] = result
+        save(args.output/f"track-{i:04}.json", rows)
+        if (i+1)%10 == 0 or i+1 == len(paths):
+            print(f"{i+1}/{len(paths)} tracks, {len(times)} queries, {perf_counter()-started:.1f}s", flush=True)
+    save(args.output/"report.json", dict(version=VERSION, manifest=plan["manifest"],
+         seed=seed_base, size=len(paths)//2, outcomes=totals,
+         latency=np.round(np.percentile(times, [50, 95]), 2).tolist()))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--holdout-reports", type=Path, nargs=3,
+                        metavar=("CONFIDENCE", "ROBUSTNESS", "ADAPTIVE"),
+                        help="Test 30+30 fresh IDs instead of replaying phase 13")
+    for name in ("catalog", "index", "study", "known", "unknown", "speech", "output"):
+        parser.add_argument("--"+name, type=Path, required=True)
+    run(parser.parse_args())

@@ -131,6 +131,12 @@ correcto de `verify` emitido por GitHub Actions.
   informe agregado que puede releer `GET /api/scale` (máximo 64 KiB).
   La etiqueta manual del micrófono se compara en la pestaña, sin enviarla
   ni incorporarla al estudio. Usa **Limpiar** al terminar la captura.
+- La fase 14 usa un índice espectral auxiliar de confianza. Mantén sus
+  descriptores, los IDs de entrada, los candidatos y los informes en
+  `data/`. No sustituyas los archivos mientras estén mapeados. El manifiesto
+  comprueba compatibilidad, no autentica el contenido. `POST /api/tuning`
+  solo recibe un tipo de efecto y un entero acotado. Devuelve candidatos,
+  estimaciones y tiempos, no muestras. La ruta de micrófono no cambia.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).

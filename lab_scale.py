@@ -78,7 +78,7 @@ def summarize(tracks, rule):
     return dict(outcomes=outcomes, latency=latency)
 
 
-def cohort(catalog, args):
+def previous_ids(catalog, args):
     prior, stress, pilot = [json.loads(p.read_text()) for p in
                             (args.confidence, args.robustness, args.adaptive)]
     if (prior["manifest"] != manifest_id(args.catalog) or pilot["version"] != VERSION
@@ -89,10 +89,15 @@ def cohort(catalog, args):
     previous = select_tracks(*dirs, prior["size"], random.Random(prior["seed"]))
     previous += sample(*dirs, prior, stress["size"], stress["seed"])
     previous += fresh_sample(*dirs, prior, stress, pilot["size"], pilot["seed"])
-    excluded = {p.stem for p in previous}
-    paths = select_tracks(*dirs, (args.per_class+1)//2, random.Random(args.seed),
+    return {p.stem for p in previous}, (prior["margin"], prior["concentration"])
+
+
+def cohort(catalog, args):
+    excluded, rule = previous_ids(catalog, args)
+    paths = select_tracks(catalog.names, args.known, args.unknown,
+                          (args.per_class+1)//2, random.Random(args.seed),
                           exclude=excluded)[:2*args.per_class]
-    return paths, (prior["margin"], prior["concentration"])
+    return paths, rule
 
 
 def save(path, value):
