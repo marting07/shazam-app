@@ -9,6 +9,8 @@ from time import perf_counter
 
 import numpy as np
 
+import lab_hybrid
+from lab_catalog import Catalog
 from lab_confidence import LENGTH, manifest_id, read_audio, select_tracks
 from lab_scale import CASES, cases, previous_ids, save
 from lab_tuning import TuningIndex, VERSION
@@ -58,16 +60,24 @@ def run(args):
     index = TuningIndex(args.catalog, args.index)
     paths = sources(plan, args.known, args.unknown, index.names)
     seed_base = plan["seed"]
-    if args.holdout_reports:
-        args.confidence, args.robustness, args.adaptive = args.holdout_reports
+    if args.holdout_reports or args.fresh_reports:
+        args.confidence, args.robustness, args.adaptive = args.holdout_reports or args.fresh_reports
         excluded, _ = previous_ids(index, args)
         excluded.update(p.stem for p in paths)
         seed_base = 1401
         paths = select_tracks(index.names, args.known, args.unknown, 15, random.Random(seed_base),
                               exclude=excluded)
+        if args.fresh_reports:
+            excluded.update(p.stem for p in paths)
+            seed_base = 1501
+            paths = select_tracks(index.names, args.known, args.unknown, 15, random.Random(seed_base),
+                                  exclude=excluded)
+    catalog = Catalog(args.catalog) if args.hybrid else None
     args.output.mkdir(parents=True, mode=0o700)
     save(args.output/"inputs.json", [p.stem for p in paths])
     totals = {k: dict(correct=0, wrong=0, missed=0, falseAccept=0, rejected=0) for k in CASES}
+    spectral = {k: v.copy() for k, v in totals.items()}
+    reasons = {}
     times = []
     for i, path in enumerate(paths):
         audio = read_audio(path)
@@ -75,24 +85,42 @@ def run(args):
         start = random.Random(seed).randint(0, len(audio)-LENGTH)
         rows = {}
         for k, clip in cases(audio[start:start+LENGTH], speech, seed):
-            result = index.search(clip)
-            result["outcome"] = outcome(result, path.stem if i%2 == 0 else None)
+            expected = path.stem if i%2 == 0 else None
+            if catalog:
+                result = lab_hybrid.search(index, catalog, clip)
+                base = result["spectral"]
+                spectral[k][outcome(base, expected)] += 1
+                key = result["reason"]
+                reasons[key] = reasons.get(key, 0)+1
+                result["outcome"] = outcome(dict(base, accepted=result["accepted"]), expected)
+            else:
+                result = index.search(clip)
+                result["outcome"] = outcome(result, expected)
             totals[k][result["outcome"]] += 1
             times.append(result["totalMs"])
             rows[k] = result
         save(args.output/f"track-{i:04}.json", rows)
         if (i+1)%10 == 0 or i+1 == len(paths):
             print(f"{i+1}/{len(paths)} tracks, {len(times)} queries, {perf_counter()-started:.1f}s", flush=True)
-    save(args.output/"report.json", dict(version=VERSION, manifest=plan["manifest"],
+    report = dict(version=VERSION, manifest=plan["manifest"],
          seed=seed_base, size=len(paths)//2, outcomes=totals,
-         latency=np.round(np.percentile(times, [50, 95]), 2).tolist()))
+         latency=np.round(np.percentile(times, [50, 95]), 2).tolist())
+    if catalog:
+        report.update(hybridVersion=lab_hybrid.VERSION, spectral=spectral, reasons=reasons,
+                      tail=np.round(np.percentile(times, [99, 100]), 2).tolist())
+    save(args.output/"report.json", report)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--holdout-reports", type=Path, nargs=3,
+    parser.add_argument("--hybrid", action="store_true", help="Compare spectral and conditional voting")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--holdout-reports", type=Path, nargs=3,
                         metavar=("CONFIDENCE", "ROBUSTNESS", "ADAPTIVE"),
                         help="Test 30+30 fresh IDs instead of replaying phase 13")
+    group.add_argument("--fresh-reports", type=Path, nargs=3,
+                       metavar=("CONFIDENCE", "ROBUSTNESS", "ADAPTIVE"),
+                       help="Test 30+30 new IDs excluding the phase 14 holdout too")
     for name in ("catalog", "index", "study", "known", "unknown", "speech", "output"):
         parser.add_argument("--"+name, type=Path, required=True)
     run(parser.parse_args())

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
+import lab_hybrid
 from lab_adaptive import VERSION, live_decision
 from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
@@ -166,6 +167,37 @@ class TuningReport(BaseModel):
         return dict(self.model_dump(exclude={"manifest"}), baseline=baseline)
 
 
+class HybridReport(TuningReport):
+    hybridVersion: int
+    spectral: dict[str, Outcomes]
+    reasons: dict[Literal["spectral", "weak", "conflict", "confirmed", "votes"], int]
+    tail: list[float]
+
+    def comparison(self, folder, baseline=None):
+        if baseline is None:
+            if self.seed != 1501 or self.size != 30:
+                raise ValueError("Expected the fresh phase 15 sample")
+            baseline = dict(seed=self.seed, size=self.size, target=self.size)
+        data = self.checked(folder, baseline)
+        if (self.hybridVersion != lab_hybrid.VERSION or set(self.spectral) != set(CASES)
+                or ("outcomes" in baseline and data["spectral"] != baseline["outcomes"])
+                or any(n < 0 for n in self.reasons.values())
+                or sum(self.reasons.values()) != 2*self.size*len(CASES)
+                or len(self.tail) != 2 or not self.latency[1] <= self.tail[0] <= self.tail[1] < float("inf")):
+            raise ValueError("Inconsistent hybrid report")
+        accepted = 0
+        for k, row in self.spectral.items():
+            final = self.outcomes[k]
+            if (row.correct+row.wrong+row.missed != self.size or row.falseAccept+row.rejected != self.size
+                    or row.correct > final.correct or row.wrong > final.wrong or row.falseAccept > final.falseAccept):
+                raise ValueError("Inconsistent spectral counts")
+            accepted += row.correct + row.wrong + row.falseAccept
+        total = sum(r.correct+r.wrong+r.falseAccept for r in self.outcomes.values())
+        if accepted != self.reasons.get("spectral", 0) or total-accepted != self.reasons.get("confirmed", 0):
+            raise ValueError("Inconsistent confirmations")
+        return {k: data[k] for k in ("size", "spectral", "outcomes", "reasons", "latency", "tail")}
+
+
 class TuningRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     kind: Literal["speed", "pitch"]
@@ -174,7 +206,8 @@ class TuningRequest(BaseModel):
 
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
-               demo_speech=None, adaptive=None, scale_reader=None, tuning=None, tuning_report=None):
+               demo_speech=None, adaptive=None, scale_reader=None, tuning=None, tuning_report=None,
+               hybrid_report=None, hybrid_validation=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -251,6 +284,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
                     tuning=tuning is not None, tuningReport=tuning_report,
+                    hybridReport=hybrid_report, hybridValidation=hybrid_validation,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
                     adaptive=adaptive, demoPeaks=demo_peaks, scale=scale_reader is not None,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
@@ -290,6 +324,8 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
         if tuning is not None and len(query) == MAX_SAMPLES:
             frame["tuning"] = tuning.search(query)
         result = frame.get("catalog")
+        if "tuning" in frame and result:
+            frame["hybrid"] = lab_hybrid.decide(frame["tuning"], lambda: result)
         if adaptive and len(query) == MAX_SAMPLES and result and "error" not in result:
             rule = adaptive["margin"], adaptive["concentration"]
             try:
@@ -393,6 +429,8 @@ def main():
     parser.add_argument("--scale-report", type=Path, help="Local, refreshable lab_scale.py report")
     parser.add_argument("--tuning-index", type=Path, help="Local lab_tuning.py index")
     parser.add_argument("--tuning-report", type=Path, help="Completed evaluate_tuning.py report")
+    parser.add_argument("--hybrid-report", type=Path, help="Paired evaluate_tuning.py --hybrid report")
+    parser.add_argument("--hybrid-validation", type=Path, help="Independent --hybrid --fresh-reports result")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
@@ -401,6 +439,10 @@ def main():
     args = parser.parse_args()
     if args.tuning_index and not args.catalog:
         parser.error("--tuning-index requires --catalog")
+    if args.hybrid_report and not args.tuning_report:
+        parser.error("--hybrid-report requires --tuning-report")
+    if args.hybrid_validation and not args.hybrid_report:
+        parser.error("--hybrid-validation requires --hybrid-report")
     if args.tuning_report and not (args.tuning_index and args.scale_report):
         parser.error("--tuning-report requires --tuning-index and --scale-report")
     if args.confidence_report and not args.catalog:
@@ -460,9 +502,18 @@ def main():
         if args.tuning_report:
             report = TuningReport.model_validate_json(args.tuning_report.read_bytes())
             tuning_report = report.checked(args.catalog, read_scale())
+        hybrid_report = None
+        if args.hybrid_report:
+            report = HybridReport.model_validate_json(args.hybrid_report.read_bytes())
+            hybrid_report = report.comparison(args.catalog, dict(tuning_report, target=tuning_report["size"]))
+        hybrid_validation = None
+        if args.hybrid_validation:
+            validation = HybridReport.model_validate_json(args.hybrid_validation.read_bytes())
+            hybrid_validation = validation.comparison(args.catalog)
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
                          tuning=TuningIndex(args.catalog, args.tuning_index) if args.tuning_index else None,
                          tuning_report=tuning_report,
+                         hybrid_report=hybrid_report, hybrid_validation=hybrid_validation,
                          scale_reader=read_scale if args.scale_report else None,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,

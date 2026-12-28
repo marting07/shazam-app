@@ -895,16 +895,69 @@ function initTuning(){
  el('tuneTimes').replaceChildren(...[r.baseline.latency.totalMs,r.latency].map((pair,i)=>
   tableRow([i?'Espectral':'Adaptativa',...pair.map(ms=>fmt(ms)+' ms')])));
 }
+const hybridReasons={
+ spectral:'El espectro basta. Los votos no intervienen.',
+ weak:'El espectro no alcanza los mínimos para pedir otra opinión.',
+ confirmed:'Los votos superan los tres mínimos y confirman la misma ID.',
+ votes:'La evidencia de las huellas no supera los tres mínimos.',
+ conflict:'Las huellas favorecen otra ID. Se evita elegir entre las dos.',
+ unavailable:'No se pudo consultar el catálogo de huellas.'
+};
+function showHybrid(frame,label){
+ const d=frame?.hybrid,t=frame?.tuning,best=t?.candidates[0],v=frame?.catalog?.candidates?.[0];
+ el('hybridSpectral').textContent=best?.name||(d?'Sin candidato':'Sin analizar');
+ el('hybridScore').textContent=best?'Puntuación '+best.score.toFixed(3)+' · Ventaja '+t.gap.toFixed(3):'';
+ el('hybridVotes').textContent=v?.name||(d?'Sin candidato':'Sin analizar');
+ const e=d?.evidence;
+ el('hybridMargin').textContent=e?.score?fmt(e.score)+' votos · Ventaja '+fmt(100*(e.score-e.second)/e.score)+
+  ' % · Concentración '+fmt(100*e.score/e.votes)+' %':v?fmt(v.score)+' votos · Solo referencia':'';
+ el('hybridVerdict').textContent=d?(d.accepted?'Aceptar '+best.name:'Rechazar'):'Pendiente';
+ el('hybridReason').textContent=d?hybridReasons[d.reason]:'';
+ el('hybridState').textContent=label;
+}
+function initHybrid(){
+ if(!liveInfo.tuning||!liveInfo.catalogSize)return;
+ el('hybridBody').hidden=el('toHybrid').hidden=false;
+ el('hybridIntro').textContent='Compara cinco segundos de '+liveInfo.tracks[0].name+
+  ' con '+fmt(liveInfo.catalogSize)+' pistas. Elige una condición y sigue la decisión del mismo fragmento en los dos índices.';
+ const select=el('hybridCase');
+ for(const key of liveInfo.demos)select.add(new Option(fieldCases[key][0],key));
+ if(liveInfo.demos.includes('ambient'))select.value='ambient';
+ select.onchange=()=>{el('hybridEffect').textContent=fieldCases[select.value][1]};
+ select.onchange();
+ el('hybridDemo').onclick=()=>startLive(true,select.value);
+ if(!liveInfo.hybridReport)return;
+ el('hybridStudy').hidden=false;
+ const metric=el('hybridMetric'),sample=el('hybridSet');
+ if(liveInfo.hybridValidation)sample.add(new Option('Validación independiente','fresh',true,true));
+ for(const o of el('tuneMetric').options)metric.add(new Option(o.text,o.value));
+ metric.onchange=sample.onchange=()=>{
+  const h=sample.value==='fresh'?liveInfo.hybridValidation:liveInfo.hybridReport;
+  const total=20*h.size,checks=total-(h.reasons.spectral||0)-(h.reasons.weak||0);
+  const sum=key=>Object.values(h.outcomes).reduce((a,x)=>a+x[key],0);
+  el('hybridSample').textContent=fmt(total)+' consultas · '+h.size+' conocidas y '+h.size+' ausentes por condición. Híbrido: '+
+   fmt(sum('correct'))+' aciertos y '+fmt(sum('falseAccept'))+' falsos positivos.';
+  el('hybridCount').textContent=fmt(checks)+' consultas necesitaron huellas. Se aceptaron '+fmt(h.reasons.confirmed||0)+' de ellas.';
+  el('hybridRows').replaceChildren(...Object.entries(scaleNames).map(([k,name])=>
+   tableRow([name,...[h.spectral,h.outcomes].map(x=>fmt(100*x[k][metric.value]/h.size)+' %')])));
+  el('hybridTimes').replaceChildren(...[...h.latency,...h.tail].map((ms,i)=>
+   tableRow([['Mediana','P95','P99','Máximo'][i],fmt(ms)+' ms'])));
+ };
+ metric.onchange();
+}
 let physicalResult=null;
 function checkPhysical(){
  const absent=el('physicalAbsent').checked,input=el('physicalId'),state=el('physicalState');
  input.disabled=absent;
  if(!physicalResult){state.textContent='Se necesita una captura de cinco segundos, no una demo.';return}
  if(!absent&&!input.value.trim()){state.textContent='Indica la etiqueta para comprobar el resultado.';return}
- const winner=physicalResult.trials.find(t=>t.percent===physicalResult.selected);
- if(!winner){state.textContent=absent?'Rechazo correcto.':'Rechazo de una pista conocida.';return}
- const verdict=absent?'Falso positivo':input.value.trim()===winner.leader?'Acierto':'ID errónea';
- state.textContent=verdict+' · La regla adaptativa aceptó '+winner.leader+'.';
+ const verdict=name=>!name?(absent?'Rechazo correcto':'Rechazo de conocida'):
+  (absent?'Falso positivo':input.value.trim()===name?'Acierto':'ID errónea')+' ('+name+')';
+ const {adaptive,tuning,hybrid}=physicalResult,lines=[];
+ if(adaptive?.trials)lines.push('Adaptativa: '+verdict(adaptive.trials.find(t=>t.percent===adaptive.selected)?.leader));
+ if(tuning)lines.push('Espectral: '+verdict(tuning.accepted&&tuning.candidates[0].name));
+ if(hybrid)lines.push('Híbrida: '+verdict(hybrid.accepted&&tuning.candidates[0].name));
+ state.textContent=lines.join(' · ');
 }
 function initScale(){
  if(liveInfo.scale){
@@ -912,7 +965,7 @@ function initScale(){
   el('scaleRefresh').onclick=refreshScale;
   refreshScale();
  }
- if(liveInfo.adaptive){
+ if(liveInfo.adaptive||liveInfo.tuning){
   el('physical').hidden=el('toScale').hidden=false;
   el('physicalId').oninput=el('physicalAbsent').onchange=checkPhysical;
  }
@@ -1028,6 +1081,8 @@ function stopLive(message){
  el('demoCase').disabled=false;
  el('speedDemo').disabled=false;
  el('tuneRun').disabled=false;
+ el('hybridDemo').disabled=el('hybridCase').disabled=false;
+ if(!liveFrame?.hybrid)showHybrid(null,message);
  el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
  if(!liveFrame?.catalog)showCatalog(null);
  if(liveInfo.adaptive&&!liveFrame?.adaptive)showAdaptive({error:message});
@@ -1049,10 +1104,13 @@ async function sendLive(session){
   if(capture!==session)return;
   liveResults(data,n===session.total);
   if(data.tuning)showTuning(data.tuning,session.demo?'Demo de la fase 08':'Micrófono');
+  if(data.hybrid)showHybrid(data,session.demo?'Demo · '+fieldCases[session.condition][0]:'Micrófono · 5 s');
   if(data.catalog){
    showCatalog(data.catalog);
    showAdaptive(data.adaptive||{error:data.catalog.error});
-   if(!session.demo&&data.adaptive?.trials){physicalResult=data.adaptive;checkPhysical()}
+   if(!session.demo&&(data.adaptive?.trials||data.hybrid)){
+    physicalResult={adaptive:data.adaptive,tuning:data.tuning,hybrid:data.hybrid};checkPhysical();
+   }
    if(session.demo)el('catalogStatus').textContent+=' Demo: '+fieldCases[session.condition][0]+'.';
   }
   session.busy=false;
@@ -1076,6 +1134,7 @@ function receiveBlock(session,block){
  sendLive(session);
 }
 function clearLive(){
+ showHybrid(null,'Elige una demo o inicia una captura en la fase 08.');
  tuningRevision++;showTuning(null,'Pulsa Identificar fragmento para probar el ajuste.');
  physicalResult=null;checkPhysical();
  el('micTime').textContent='0 / 5 s';el('micProgress').value=0;
@@ -1092,6 +1151,8 @@ async function startLive(demo,condition='clean'){
  el('demoCase').disabled=true;
  el('speedDemo').disabled=true;
  el('tuneRun').disabled=true;
+ el('hybridDemo').disabled=el('hybridCase').disabled=true;
+ showHybrid(null,'Analizando los cinco segundos de la fase 08…');
  if(liveInfo.adaptive)el('adaptiveState').textContent='Analizando la consulta de la fase 08…';
  el('judgeDemo').disabled=el('catalogDemo').disabled=true;
  el('judgeStatus').textContent='Procesando la consulta…';
@@ -1139,6 +1200,7 @@ async function initLive(){
   initAdaptive();
   initScale();
   initTuning();
+  initHybrid();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);

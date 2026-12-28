@@ -187,6 +187,19 @@ This excludes the IDs sampled in phases 10 through 13 using the same source
 directories. Do not use that report as a paired comparison. See the
 [guide](docs/lab.md#14--alineación-espectral) for scoring and timing details.
 
+[Phase 15](http://127.0.0.1:8765/#hybrid) compares spectral matching with
+conditional fingerprint confirmation. The same catalog and tuning index enable
+the interactive comparison. Choose a five-second demo or start a capture
+yourself in phase 08. The desktop recognizer is unchanged.
+
+For paired results, repeat the phase 14 evaluation with `--hybrid` and
+`--output data/results/hybrid`. For the independent sample, keep `--hybrid`,
+change the output to `data/results/hybrid-fresh` and add
+`--fresh-reports data/results/confidence.json data/results/robustness.json data/results/adaptive.json`.
+Keep the original directories and reports unchanged to reproduce the exclusions.
+Add `--hybrid-report data/results/hybrid/report.json --hybrid-validation data/results/hybrid-fresh/report.json`
+to the full phase 14 server command. See the [decision rules](docs/lab.md#15--decisión-híbrida).
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:
