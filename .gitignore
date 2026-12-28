@@ -70,6 +70,7 @@ recordings/
 *.webm
 
 # Local datasets (keep out of git; may be large)
+postings.bin
 data/
 datasets/
 fma_*/

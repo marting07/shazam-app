@@ -172,6 +172,36 @@ el umbral de 5 votos de la app. Una pista no indexada puede superarlo.
 Para acotar el trabajo, se rechazan referencias con más de 75 000 picos y
 consultas que superen 25 000 picos o un millón de votos.
 
+## 09 · Catálogo
+
+Sigue el [arranque con índice compacto](../README.md#full-catalog-optional).
+En **Probar demo**, la fase 08 calcula los cortes crecientes y la fase 09
+busca solo el último corte en el catálogo completo. **Iniciar micrófono**
+también lo hace al completar cinco segundos. No se necesita otra grabación.
+Un resultado provisional de la fase 08 solo considera su tabla pequeña.
+
+Cada aparición ocupa ocho bytes: clave v2 de 36 bits, ID de pista de 10 bits
+y tiempo de ancla de 16 bits, con dos bits sin usar. Se utiliza la detección
+original y una versión vectorizada del emparejamiento. El índice se ordena
+por clave, pista y tiempo. Para cada clave de consulta se localiza su rango
+mediante búsqueda binaria. Cada aparición vota por una pista y un desfase,
+incluidas las repeticiones. Los votos se procesan en lotes. Se rechazan
+consultas de más de 50 millones de votos en vez de presentar resultados parciales.
+
+La tabla ordena por máximo de votos en un desfase y desempata por ID como
+`recognise_topk`. Si hay varios desfases máximos se presenta el menor.
+Las filas de 300 y 500 pistas usan las primeras rutas ordenadas del mismo
+índice cuando existen. El tiempo corresponde a una sola búsqueda completa,
+no a tres ejecuciones. La caché de disco puede cambiar mucho esa medición.
+
+Prueba **Retirar la pista de la demo**: se quita su ID de las tablas sin
+recalcular los votos independientes de otras pistas. Si un rival alcanza
+el umbral hay una falsa aceptación por ID. Sube el umbral por encima del
+máximo para rechazar la consulta. Es una simulación, no una estimación
+de la tasa de error en canciones desconocidas. El origen se infiere
+por el nombre del WAV sin extensión; otras grabaciones pueden compartir
+contenido. Para el micrófono no hay etiqueta conocida y la opción se desactiva.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

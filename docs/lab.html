@@ -20,6 +20,7 @@
    <a href="#signal">Señal</a><a href="#peaks">Constelación</a><a href="#pairs">Huellas</a>
    <a href="#index">Índice</a><a href="#recognition">Votos</a>
    <a href="#stress">Ruido</a><a href="#confidence">ROC</a><a href="#listen">En vivo</a>
+   <a href="#catalog">Catálogo</a>
    <a class="outline" href="https://github.com/marting07/shazam-app">GitHub　↗</a>
   </nav>
  </div></header>
@@ -233,7 +234,38 @@
    <p id="micResult"></p>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
-   <p class="note">Solo se comparan los tramos de esta tabla. El umbral de la app es de 5 votos, no una garantía de identidad. Prueba una canción ausente y compara los máximos.</p>
+   <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
+   <a class="traceLink" href="#catalog" id="catalogLink">Ver la búsqueda en el catálogo completo ↓</a>
+  </div></section>
+  <section id="catalog"><div class="wrap">
+   <div class="tag">09　/　Escala del índice</div>
+   <h2>Una consulta, <em>más rivales.</em></h2>
+   <p id="catalogStatus" role="status">Consultando el índice local…</p>
+   <div class="choices">
+    <button id="catalogDemo" class="primary" disabled>Probar demo</button>
+    <a class="traceLink" href="#listen">Ir al micrófono ↑</a>
+   </div>
+   <div id="catalogReport" hidden>
+    <div class="row" id="catalogControls">
+     <label>Exigir <input type="number" min="1" max="50000001" step="1" value="5" id="catalogThreshold"> votos</label>
+     <label><input id="catalogExclude" type="checkbox"> Retirar la pista de la demo</label>
+    </div>
+    <p id="catalogVerdict" role="status"></p>
+    <div class="metrics" id="catalogMetrics"></div>
+    <div class="charts">
+     <div><h3>Los cinco máximos</h3>
+      <canvas id="catalogBars" aria-label="Máximo de votos alineados por pista, en escala logarítmica"></canvas>
+      <p class="note">Escala logarítmica para ver también al segundo. La línea discontinua marca el umbral de esta vista.</p>
+     </div>
+     <div><h3>Al ampliar el catálogo</h3>
+      <table><thead><tr><th>Pistas</th><th>Con votos</th><th>Votos totales</th><th>Máximo</th></tr></thead><tbody id="catalogGrowth"></tbody></table>
+      <p class="note">Subconjuntos de la misma búsqueda en orden de archivo. Más apariciones de una huella generan más votos, no necesariamente en el mismo desfase.</p>
+     </div>
+    </div>
+    <table><thead><tr><th>Pista</th><th>Votos totales</th><th>Máximo</th><th>Desfase</th></tr></thead><tbody id="catalogTop"></tbody></table>
+    <p class="note" id="catalogDetails"></p>
+    <p class="note">El margen es la diferencia entre los dos máximos. No representa una probabilidad. Cambiar el umbral aquí no modifica la aplicación.</p>
+   </div>
   </div></section>
   <section id="comparison"><div class="wrap">
    <div class="tag">Control　/　MiniShazam v2</div>
