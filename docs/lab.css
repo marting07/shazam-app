@@ -175,7 +175,15 @@ td:first-child,th:first-child{text-align:left}
 #physicalId{max-width:100%;padding:8px;border:1px solid var(--rule);border-radius:6px;font:inherit}
 #physical .traceLink{margin:0}
 #physicalAbsent{accent-color:var(--blue)}
-#comparison{background:var(--paper)}
+#tuning{background:linear-gradient(125deg,#f6f9ff,#edf2fc);border-block:1px solid #dde6f8}
+#tunePlot{height:310px}
+#tuneLabel{display:block;margin-top:20px}
+#tuneAmount{margin:12px 0 18px}
+#tuneRun{background:var(--action);color:white}
+#tuneStudy{margin-top:40px}
+#tuning table{table-layout:fixed;font-size:15px;overflow-wrap:anywhere}
+#tuneRows td:last-child,#tuneState{color:var(--blue);font-weight:500}
+#tuneMetrics{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 @media(min-width:1101px) and (max-width:1250px){nav{gap:14px}}
 @media(max-width:1100px){nav{gap:14px;font-size:14px}.outline{padding:8px}.brand{font-size:20px;gap:8px}}
 @media(max-width:900px){

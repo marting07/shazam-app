@@ -155,6 +155,38 @@ Add `--scale-report data/results/scale/report.json` to the phase 12 server
 command. Use **Actualizar** to reread the aggregate report. See the
 [guide](docs/lab.md#13--evaluación-a-escala) for latency definitions.
 
+### Spectral alignment (optional)
+
+[Phase 14](http://127.0.0.1:8765/#tuning) adds an experimental log-frequency
+index. Keep the phase 09 WAV directory and catalog unchanged. Use new output
+directories. The speed demo needs five seconds of audio after `--start`.
+Pitch shifts also require ffmpeg with atempo.
+
+```bash
+python lab_tuning.py --catalog data/db/lab_catalog_999_v1 \
+  --music data/subsets/fma_small_1000_wav --output data/db/tuning_999_v1
+python lab_server.py --catalog data/db/lab_catalog_999_v1 \
+  --tuning-index data/db/tuning_999_v1 \
+  --wav data/subsets/fma_small_1000_wav/000/000200.wav --start 5.294
+```
+
+To replay the completed phase 13 study with the same inputs and seed:
+
+```bash
+python -u evaluate_tuning.py --catalog data/db/lab_catalog_999_v1 \
+  --index data/db/tuning_999_v1 --study data/results/scale \
+  --known data/subsets/fma_small_1000_wav --unknown data/public/fma_small \
+  --speech data/results/voice.wav --output data/results/tuning
+```
+
+Add `--tuning-index data/db/tuning_999_v1 --tuning-report data/results/tuning/report.json`
+to the full phase 13 server command to display both studies. For a separate
+30+30 track test, repeat the evaluation with a **different output directory**
+and append `--holdout-reports data/results/confidence.json data/results/robustness.json data/results/adaptive.json`.
+This excludes the IDs sampled in phases 10 through 13 using the same source
+directories. Do not use that report as a paired comparison. See the
+[guide](docs/lab.md#14--alineación-espectral) for scoring and timing details.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

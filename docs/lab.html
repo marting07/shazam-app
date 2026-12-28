@@ -235,6 +235,7 @@
    <p id="micResult"></p>
    <a class="traceLink" href="#adaptive" id="toAdaptive" hidden>Ver decisión adaptativa ↓</a>
    <a class="traceLink" href="#scale" id="toScale" hidden>Comprobar la captura ↓</a>
+   <a class="traceLink" href="#tuning" id="toTuning" hidden>Medir tono y velocidad ↓</a>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
    <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
@@ -394,6 +395,7 @@
   <section id="scale"><div class="wrap">
    <div class="tag">13　/　Evaluación a escala</div>
    <h2>¿Cuánto cuesta <em>reconocer?</em></h2>
+   <a class="traceLink" href="#tuning">Comparar con el índice espectral ↓</a>
    <div class="row">
     <p id="scaleState" role="status">Para comparar las diez condiciones, inicia el laboratorio con --scale-report.</p>
     <button id="scaleRefresh" hidden>Actualizar</button>
@@ -425,6 +427,55 @@
      <a href="#listen" class="traceLink">Ir al micrófono ↑</a>
     </div>
     <p id="physicalState" role="status"></p>
+   </div>
+  </div></section>
+  <section id="tuning"><div class="wrap">
+   <div class="tag">14　/　Alineación espectral</div>
+   <h2>La misma canción, <em>otra afinación.</em></h2>
+   <p id="tuneIntro">Crea el índice con lab_tuning.py y arranca el lab con --tuning-index.</p>
+   <div id="tuneBody" hidden>
+    <div class="fieldGrid">
+     <div>
+      <canvas id="tunePlot" aria-label="Puntuación de los candidatos; la línea marca el mínimo de 0.40."></canvas>
+      <p class="note">La línea marca 0.40. Para aceptar, el líder también debe superar al segundo por al menos 0.09. La puntuación no es una probabilidad.</p>
+     </div>
+     <div>
+      <div class="choices" id="tuneMode">
+       <button data-mode="pitch" aria-pressed="true">Tono</button>
+       <button data-mode="speed" aria-pressed="false">Velocidad</button>
+      </div>
+      <label for="tuneAmount" id="tuneLabel">Cambio aplicado a la demo</label>
+      <output id="tuneValue" for="tuneAmount"></output>
+      <input id="tuneAmount" type="range" min="-10" max="10" step="1" value="10">
+      <button class="primary" id="tuneRun">Identificar fragmento</button>
+      <p id="tuneState" role="status"></p>
+      <p id="tuneTiming" class="note"></p>
+      <p class="note">Esta demo solo usa el índice espectral. La fase 08 también ejecuta las búsquedas anteriores y puede tardar más.</p>
+     </div>
+    </div>
+    <div id="tuneEvidence" hidden>
+     <div class="metrics" id="tuneMetrics"></div>
+     <p class="note">El cambio tonal incluye el efecto de la velocidad. Al acelerar un 2 %, el tono sube unos 0.34 semitonos. Las estimaciones son del primer candidato, incluso si se rechaza.</p>
+    </div>
+    <div id="tuneStudy" hidden>
+     <h3>Los mismos fragmentos, dos estrategias</h3>
+     <p id="tuneSample"></p>
+     <div class="fieldGrid">
+      <div>
+       <label>Métrica <select id="tuneMetric">
+        <option value="correct">ID correcta</option><option value="falseAccept">Falso positivo</option>
+        <option value="wrong">ID errónea</option><option value="missed">Rechazo de conocida</option>
+       </select></label>
+       <table><thead><tr><th>Condición</th><th>Adaptativa</th><th>Espectral</th></tr></thead><tbody id="tuneRows"></tbody></table>
+      </div>
+      <div>
+       <h3>Tiempo por consulta</h3>
+       <table><thead><tr><th>Índice</th><th>Mediana</th><th>P95</th></tr></thead><tbody id="tuneTimes"></tbody></table>
+       <p class="note">Ejecuciones separadas. No incluyen construir ni cargar los índices. La carga del equipo y la caché pueden cambiar los tiempos.</p>
+       <p class="note">La muestra de la fase 13 sirvió para diseñar este experimento. Hace falta una muestra nueva antes de elegir el motor.</p>
+      </div>
+     </div>
+    </div>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">

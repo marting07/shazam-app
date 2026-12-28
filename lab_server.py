@@ -21,7 +21,9 @@ from lab_calibration import calibrate, calibration_tracks
 from lab_catalog import Catalog
 from lab_confidence import compare_excerpt, manifest_id, read_audio
 from lab_robustness import CONDITIONS, accelerate, variants
-from lab_scale import CASES
+from lab_scale import CASES, fit_length, pitch
+from lab_tuning import TuningIndex, VERSION as TUNING_VERSION
+from scipy import signal
 from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
@@ -142,9 +144,37 @@ class ScaleReport(AdaptiveReport):
         return super().checked(folder, confidence, CASES)
 
 
+class TuningReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int
+    manifest: str
+    seed: int
+    size: int
+    outcomes: dict[str, Outcomes]
+    latency: list[float]
+
+    def checked(self, folder, baseline):
+        if (self.version != TUNING_VERSION or self.manifest != manifest_id(folder)
+                or self.seed != baseline["seed"] or not self.size == baseline["size"] == baseline["target"]
+                or set(self.outcomes) != set(CASES) or len(self.latency) != 2
+                or not 0 <= self.latency[0] <= self.latency[1] < float("inf")):
+            raise ValueError("Expected matching completed studies")
+        for row in self.outcomes.values():
+            if (row.correct+row.wrong+row.missed != self.size
+                    or row.falseAccept+row.rejected != self.size):
+                raise ValueError("Invalid tuning counts")
+        return dict(self.model_dump(exclude={"manifest"}), baseline=baseline)
+
+
+class TuningRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    kind: Literal["speed", "pitch"]
+    tenths: int = Field(ge=-40, le=40)
+
+
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
-               demo_speech=None, adaptive=None, scale_reader=None):
+               demo_speech=None, adaptive=None, scale_reader=None, tuning=None, tuning_report=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -155,6 +185,8 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     if live_catalog is None:
         live_catalog = LiveCatalog([("WAV", clip, 0)])
     demos = {"clean": live_catalog.demo}
+    if tuning is not None and len(live_catalog.demo) != MAX_SAMPLES:
+        raise ValueError("Tuning demo needs five seconds after --start")
     if demo_speech is not None:
         if len(live_catalog.demo) != MAX_SAMPLES:
             raise ValueError("Robustness demo needs five seconds after --start")
@@ -218,6 +250,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     @app.get("/api/live")
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
+                    tuning=tuning is not None, tuningReport=tuning_report,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
                     adaptive=adaptive, demoPeaks=demo_peaks, scale=scale_reader is not None,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
@@ -234,8 +267,28 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
         except (ValueError, OSError):
             return JSONResponse({"error": "Informe incompatible o no disponible"}, status_code=422)
 
+    @app.post("/api/tuning")
+    def tuning_demo(params: TuningRequest):
+        if tuning is None or params.kind == "pitch" and abs(params.tenths) > 10:
+            return JSONResponse({"error": "Ajuste no disponible"}, status_code=400)
+        if not live_lock.acquire(blocking=False):
+            return JSONResponse({"error": "Análisis ocupado"}, status_code=429)
+        try:
+            query = demos["clean"]
+            if params.tenths and params.kind == "speed":
+                query = fit_length(signal.resample_poly(query, 1000, 1000+params.tenths))
+            elif params.tenths:
+                query = pitch(query, params.tenths/10)
+            return tuning.search(query)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return JSONResponse({"error": "Comprueba ffmpeg y el índice local."}, status_code=422)
+        finally:
+            live_lock.release()
+
     def recognize(query, final, source):
         frame = live_catalog.analyze(query, catalog_index if final else None, source)
+        if tuning is not None and len(query) == MAX_SAMPLES:
+            frame["tuning"] = tuning.search(query)
         result = frame.get("catalog")
         if adaptive and len(query) == MAX_SAMPLES and result and "error" not in result:
             rule = adaptive["margin"], adaptive["concentration"]
@@ -338,12 +391,18 @@ def main():
     parser.add_argument("--robustness-report", type=Path, help="Paired lab_robustness.py report")
     parser.add_argument("--adaptive-report", type=Path, help="Enable phase 12 with a lab_adaptive.py report")
     parser.add_argument("--scale-report", type=Path, help="Local, refreshable lab_scale.py report")
+    parser.add_argument("--tuning-index", type=Path, help="Local lab_tuning.py index")
+    parser.add_argument("--tuning-report", type=Path, help="Completed evaluate_tuning.py report")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
     parser.add_argument("--calibration-dir", type=Path,
                         help="Trusted folder with at least 24 WAVs for independent calibration")
     args = parser.parse_args()
+    if args.tuning_index and not args.catalog:
+        parser.error("--tuning-index requires --catalog")
+    if args.tuning_report and not (args.tuning_index and args.scale_report):
+        parser.error("--tuning-report requires --tuning-index and --scale-report")
     if args.confidence_report and not args.catalog:
         parser.error("--confidence-report requires --catalog")
     if args.scale_report and not args.adaptive_report:
@@ -397,7 +456,13 @@ def main():
                 raise ValueError("Oversized report")
             return ScaleReport.model_validate_json(raw).checked(args.catalog, confidence)
 
+        tuning_report = None
+        if args.tuning_report:
+            report = TuningReport.model_validate_json(args.tuning_report.read_bytes())
+            tuning_report = report.checked(args.catalog, read_scale())
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
+                         tuning=TuningIndex(args.catalog, args.tuning_index) if args.tuning_index else None,
+                         tuning_report=tuning_report,
                          scale_reader=read_scale if args.scale_report else None,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,

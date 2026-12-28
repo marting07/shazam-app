@@ -361,6 +361,47 @@ la fase 08. Vuelve a la 13 para contrastar la decisión adaptativa con tu
 etiqueta. Las demos no se consideran capturas. **Limpiar** borra la etiqueta
 y la decisión de la pestaña.
 
+## 14 · Alineación espectral
+
+Abre [la demo](http://127.0.0.1:8765/#tuning) con el
+[índice auxiliar](../README.md#spectral-alignment-optional). No es el
+algoritmo de Wang ni una descripción del Shazam comercial. Es otra manera
+de resolver el problema sin tocar las huellas del motor original.
+
+1. Selecciona **Tono**, aplica un semitono y pulsa **Identificar fragmento**.
+   La frecuencia se multiplica por `2^(1/12)`. El tempo debería variar poco.
+2. Prueba **Velocidad** a +1,5 %. Ahora cambian la duración y las frecuencias.
+   Compara el inicio estimado y la diferencia entre los dos primeros resultados.
+3. Para comparar la misma señal con los motores anteriores, completa una
+   demo o una captura con permiso en la fase 08. El botón de la fase 14
+   solo procesa el WAV, sin activar el micrófono.
+
+**Selección.** Cada 50 ms se calcula una FFT de 8192 muestras con ventana
+Hann. Se interpola su magnitud en 240 bandas logarítmicas a partir de 180 Hz,
+con 48 bandas por octava. Un semitono corresponde a cuatro bandas. Restar
+una media local suavizada resalta el relieve espectral. Se normaliza cada
+cuadro y se cuantizan las referencias a enteros de 8 bits. Cinco resúmenes
+consecutivos de un segundo se comparan con bloques del catálogo separados
+por 250 ms, probando desplazamientos de frecuencia. Se retienen hasta seis
+pistas. Si se pierde la correcta aquí, la segunda etapa no puede recuperarla.
+
+**Alineación.** Cerca de cada posición candidata se buscan desplazamientos
+de hasta seis bandas y pendientes temporales del −4 % al +4 % en pasos de
+0,25 puntos. La puntuación es la media de productos escalares de cuadros
+alineados. Se interpola el pico de frecuencia con una parábola y se ajusta
+una recta ponderada a los máximos temporales locales para estimar la velocidad
+entre pasos. Estos refinamientos no cambian el ranking. Se acepta con una
+puntuación mínima de 0,40 y una ventaja mínima de 0,09. Son umbrales de
+laboratorio, no probabilidades. Un líder rechazado no identifica la pista.
+
+**Evaluación.** El informe compara los mismos fragmentos que la fase 13.
+El tiempo espectral incluye extracción, selección y alineación, pero no
+preparación del efecto, lectura inicial del índice, red ni las otras búsquedas
+de la fase 08. No extrapoles la diferencia entre ejecuciones a otro equipo.
+La evaluación independiente usa la semilla 1401, 30 pistas conocidas y
+30 ausentes. Diez variantes de una pista siguen siendo una sola fuente.
+La separación por ID no descarta grabaciones duplicadas con nombres distintos.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su
