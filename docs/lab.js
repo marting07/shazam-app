@@ -650,6 +650,85 @@ function initJudge(){
    ['Similitud coseno',pair.cosine.toFixed(6)]]);
  }
 }
+const fieldCases={
+ clean:['Limpia','Los cinco segundos de referencia sin cambios.'],
+ ambient:['Ambiente','Ruido aleatorio filtrado a 900 Hz. Relación señal/ruido: 10 dB.'],
+ speech:['Voces','Se mezcla un fragmento de voz local a 5 dB de relación señal/ruido.'],
+ mp3:['MP3','Codificación MP3 mono a 64 kb/s y decodificación con compensación del retardo.'],
+ distance:['Distancia','Simulación: amplitud dividida por cuatro, reflejos, filtro a 3.500 Hz y ruido a 10 dB. No mide metros.'],
+ speed:['Velocidad','Reproducción un 2 % más rápida, con cambio de tono. Se completa el final con silencio.']
+};
+const fieldDefinitions={
+ correct:'Conocidas aceptadas con la ID correcta. Más alto es mejor.',
+ falseAccept:'Pistas ausentes por ID que el sistema aceptó. Más bajo es mejor.',
+ missed:'Pistas conocidas que no se aceptaron. Más bajo es mejor.',
+ wrong:'Conocidas aceptadas con otra ID. Más bajo es mejor.'
+};
+let fieldMetric='correct';
+function wilson(count,n){
+ const z=1.96,p=count/n,denom=1+z*z/n;
+ const mid=(p+z*z/(2*n))/denom,half=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/denom;
+ return fmt(100*Math.max(0,mid-half))+' a '+fmt(100*Math.min(1,mid+half))+' %';
+}
+function drawField(){
+ const study=liveInfo?.robustness;
+ if(!study)return;
+ const {size,outcomes}=study,selected=el('fieldCase').value;
+ const {g,w,h}=surface('fieldChart'),left=w<420?82:104,right=w-46;
+ const yStep=(h-38)/6;
+ g.font='12px Menlo,monospace';g.textAlign='center';
+ for(const tick of [0,25,50,75,100]){
+  const x=left+(right-left)*tick/100;
+  g.fillStyle='#d4e3ff';g.fillText(tick+'%',x,21);
+  g.strokeStyle='#30487a';g.beginPath();g.moveTo(x,30);g.lineTo(x,h-10);g.stroke();
+ }
+ const rows=Object.entries(fieldCases).map(([key,[label]],i)=>{
+  const y=30+(i+.5)*yStep,active=key===selected;
+  if(active){g.fillStyle='#ffffff12';g.fillRect(0,y-yStep/2,w,yStep)}
+  g.fillStyle=active?gold:'#e4edff';g.textAlign='left';g.fillText(label,10,y+4,left-16);
+  const values=outcomes[key].map(r=>r[fieldMetric]);
+  values.forEach((n,j)=>{
+   const width=(right-left)*n/size,top=y+(j?3:-13);
+   g.fillStyle=j?mint:blue;g.fillRect(left,top,width,10);
+   g.fillText(String(n),left+width+6,top+10);
+  });
+  const row=tableRow([label,...values.map(v=>v+' / '+size)]);
+  row.classList.toggle('active',active);return row;
+ });
+ el('fieldCounts').replaceChildren(...rows);
+ el('fieldDefinition').textContent=fieldDefinitions[fieldMetric]+' Los números junto a las barras son recuentos de '+size+'.';
+ el('fieldEffect').textContent=fieldCases[selected][1];
+ const counts=outcomes[selected].map(r=>r[fieldMetric]);
+ el('fieldEstimate').replaceChildren(...counts.map((n,i)=>tableRow([
+  i?'Experimental':'Original',fmt(100*n/size)+' %',wilson(n,size)])));
+ const delta=100*(counts[1]-counts[0])/size;
+ el('fieldDelta').textContent='Experimental menos original: '+(delta>0?'+':'')+fmt(delta)+' puntos porcentuales.';
+}
+function initField(){
+ if(liveInfo.demos?.length>1){
+  el('demoMode').hidden=el('fieldTry').hidden=false;
+  for(const key of liveInfo.demos)el('demoCase').add(new Option(fieldCases[key][0],key));
+ }
+ const r=liveInfo.robustness;
+ if(!r)return;
+ el('fieldReport').hidden=false;
+ el('fieldIntro').textContent='Compara las dos reglas sobre '+r.size+' pistas conocidas y '+r.size+
+  ' ausentes del catálogo de '+fmt(liveInfo.catalogSize)+'. Cada fragmento de cinco segundos se probó en seis condiciones.';
+ el('fieldMethod').textContent=fmt(12*r.size)+' consultas · semilla '+r.seed+
+  '. Umbral fijo de 5 votos. La regla experimental exige además '+fmt(r.margin)+' % de ventaja y '+
+  fmt(r.concentration)+' % de concentración. No se reajustó con esta muestra.';
+ for(const [key,[name]] of Object.entries(fieldCases))el('fieldCase').add(new Option(name,key));
+ el('fieldCase').onchange=drawField;
+ const link=el('fieldTry').querySelector('a');
+ link.textContent='Probar la condición seleccionada en la demo de la fase 08 ↑';
+ link.onclick=()=>{if(!capture)el('demoCase').value=el('fieldCase').value};
+ for(const button of el('fieldTabs').children)button.onclick=()=>{
+  fieldMetric=button.dataset.key;
+  for(const b of el('fieldTabs').children)b.setAttribute('aria-pressed',b===button);
+  drawField();
+ };
+ drawField();
+}
 function drawCatalog(){
  if(!catalogReport)return;
  const {candidates,expected,count,ms,empty}=catalogReport;
@@ -758,6 +837,7 @@ function stopLive(message){
   session.pcm?.fill(0);
  }
  el('micStart').disabled=el('micDemo').disabled=false;
+ el('demoCase').disabled=false;
  el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
  if(!liveFrame?.catalog)showCatalog(null);
  el('micStop').disabled=true;el('micClear').disabled=false;
@@ -769,7 +849,7 @@ async function sendLive(session){
  session.busy=true;
  try{
   const body=session.demo?'{}':session.pcm.slice(0,n*liveInfo.rate/2);
-  const response=await fetch(session.demo?'/api/live/demo?steps='+n:'/api/live',{
+  const response=await fetch(session.demo?'/api/live/demo?steps='+n+'&condition='+session.condition:'/api/live',{
    method:'POST',signal:session.controller.signal,body,
    headers:{'X-Lab':'1','Content-Type':session.demo?'application/json':'application/octet-stream'}
   });
@@ -777,9 +857,12 @@ async function sendLive(session){
   const data=await response.json();
   if(capture!==session)return;
   liveResults(data,n===session.total);
-  if(data.catalog)showCatalog(data.catalog);
+  if(data.catalog){
+   showCatalog(data.catalog);
+   if(session.demo)el('catalogStatus').textContent+=' Demo: '+fieldCases[session.condition][0]+'.';
+  }
   session.busy=false;
-  if(n===session.total)stopLive(session.demo?'Demo terminada.':'Micrófono apagado. Análisis terminado.');
+  if(n===session.total)stopLive(session.demo?'Demo terminada: '+fieldCases[session.condition][0]+'.':'Micrófono apagado. Análisis terminado.');
   else if(n<session.steps)sendLive(session);
  }catch(e){
   if(capture===session)stopLive(e.message==='422'?'Límite de picos o votos excedido.':'No se pudo analizar. Vuelve a intentarlo.');
@@ -804,17 +887,19 @@ function clearLive(){
  liveResults(null);
  showCatalog(null);
 }
-async function startLive(demo){
+async function startLive(demo,condition='clean'){
  if(capture||document.hidden)return;
  clearLive();
- const s={demo,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
+ const s={demo,condition,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
  capture=s;
+ el('demoCase').disabled=true;
  el('judgeDemo').disabled=el('catalogDemo').disabled=true;
  el('judgeStatus').textContent='Procesando la consulta…';
  if(liveInfo.catalogSize)el('catalogStatus').textContent='Esperando el último corte de la fase 08…';
  el('micStart').disabled=el('micDemo').disabled=true;el('micStop').disabled=false;
  if(demo){
-  el('micState').textContent='Demo con '+liveInfo.tracks[0].name+' · micrófono apagado';
+  el('demoCase').value=condition;
+  el('micState').textContent='Demo con '+liveInfo.tracks[0].name+' · '+fieldCases[condition][0]+' · micrófono apagado';
   s.tick=setInterval(()=>receiveBlock(s),500);
   return;
  }
@@ -850,10 +935,11 @@ async function initLive(){
   if(!response.ok)throw Error(response.status);
   liveInfo=await response.json();
   initJudge();
+  initField();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
-  el('micDemo').onclick=()=>startLive(true);
+  el('micDemo').onclick=()=>startLive(true,el('demoCase').value||'clean');
   el('judgeDemo').disabled=el('catalogDemo').disabled=!liveInfo.catalogSize;
   el('judgeDemo').onclick=el('catalogDemo').onclick=()=>startLive(true);
   el('catalogExclude').onchange=drawCatalog;
@@ -916,6 +1002,7 @@ function init(data){
    if(report)drawDecision();
    drawLive();
    drawCatalog();
+   drawField();
   },80);
  });
  setLayer('both');sync();

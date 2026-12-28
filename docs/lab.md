@@ -244,6 +244,46 @@ coseno con su signo y comprueba la igualdad exacta de las muestras mono
 remuestreadas. La coincidencia solo se refiere a ese tramo, no a canciones
 completas. Este caso no se usa para elegir la regla.
 
+## 11 · Robustez acústica
+
+Abre [la prueba](http://127.0.0.1:8765/#robustness) tras generar el
+[informe local](../README.md#acoustic-robustness-optional). El evaluador
+reconstruye los dos grupos de la fase 10 con su semilla y excluye sus IDs.
+Para que esto funcione, usa las mismas carpetas sin añadir ni quitar archivos.
+El manifiesto identifica el catálogo, no el conjunto de pistas ausentes.
+Cada pista nueva aporta un solo fragmento de cinco segundos y seis consultas:
+
+| Condición | Qué cambia en la consulta |
+| --- | --- |
+| Limpia | Nada. Es la referencia de las otras cinco. |
+| Ambiente | Ruido gaussiano filtrado a 900 Hz, con relación señal/ruido de 10 dB. |
+| Voces | Un tramo del archivo local de voz a 5 dB de relación señal/ruido. |
+| MP3 | Compresión mono a 64 kb/s y decodificación. La correlación compensa el retardo del codificador. |
+| Distancia | Cinco reflejos al 85 %, paso bajo a 3500 Hz, amplitud dividida entre cuatro y ruido a 10 dB. No equivale a una distancia en metros. |
+| Velocidad | Remuestreo 50/51: un 2 % más rápido y más agudo. Se rellena el final con silencio. |
+
+Elige **ID correcta** y después **Falso positivo**. La primera tasa usa como
+denominador las pistas indexadas; la segunda, las ausentes por ID. Una pista
+conocida puede acertarse, confundirse con otra o rechazarse. Ambas reglas
+usan los mismos votos. La experimental conserva el ajuste de la fase 10,
+independientemente de los controles de la página.
+
+**Examinar condición** muestra intervalos de Wilson del 95 % para cada
+proporción. No son intervalos para la diferencia entre reglas. Incluso con
+cero errores en 30 pistas, el límite superior ronda el 11 %. No sumes las
+seis versiones como si fueran pistas distintas. Las condiciones controladas
+no miden la respuesta de un altavoz, sala o micrófono reales.
+
+No se descartan los silencios. Si el fragmento contiene solo ceros, el
+nivel de interferencia proporcional también es cero. Un rechazo en ese
+caso no demuestra que el sistema distinga una conversación de una canción.
+
+Con `--demo-speech` y cinco segundos disponibles desde `--start`, el enlace
+a la fase 08 selecciona el mismo efecto sobre el WAV de la demo, no una
+pista del informe. Pulsa **Demo sin micrófono**. Compara los picos, el
+desfase y los votos con **Limpia**. Al acelerar la señal cambian tanto las
+frecuencias como los tiempos entre picos: ¿sigue apareciendo un máximo claro?
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

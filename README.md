@@ -86,6 +86,29 @@ To inspect a pair independently, append `--inspect-pair FIRST.wav SECOND.wav`
 and `--start-sample N` to the server command. This aligns a five-second
 excerpt starting at sample N (44.1 kHz). The desktop app is unchanged.
 
+### Acoustic robustness (optional)
+
+[Phase 11](http://127.0.0.1:8765/#robustness) tests both rules on the same
+five-second excerpts, without refitting. Keep the phase 10 catalog, source
+directories and file IDs unchanged so the sampler can exclude the prior groups.
+Use a trusted local voice clip (5 to 60 seconds, with permission), ffmpeg with
+libmp3lame, and a new report path. The example runs 360 queries on 60 tracks.
+
+```bash
+python -u lab_robustness.py --catalog data/db/lab_catalog_999_v1 \
+  --known data/subsets/fma_small_1000_wav --unknown data/public/fma_small \
+  --confidence data/results/confidence.json --speech data/results/voice.wav \
+  --seed 1101 --per-class 30 --output data/results/robustness.json
+python lab_server.py --catalog data/db/lab_catalog_999_v1 \
+  --confidence-report data/results/confidence.json \
+  --robustness-report data/results/robustness.json --demo-speech data/results/voice.wav \
+  --wav data/subsets/fma_small_1000_wav/000/000200.wav --start 5.294
+```
+
+Omit `--demo-speech` to view the report without preparing demo variants.
+The [guide](docs/lab.md#11--robustez-acústica) explains the simulations and
+confidence intervals. Neither the experiment nor the demo uses a microphone.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

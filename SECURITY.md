@@ -114,6 +114,12 @@ correcto de `verify` emitido por GitHub Actions.
   el registro incluye IDs y posiciones. La interfaz muestra estadísticas,
   perfiles de votos y, si se configura, los nombres sin extensión de dos pistas
   con sus tiempos de alineación. No se envían muestras de esa comparación.
+- La fase 11 usa voz local de confianza con permiso de uso. Guarda la voz,
+  los informes y los registros con IDs y posiciones en `data/results/`.
+  La compresión y las mezclas se hacen en memoria. El navegador recibe
+  recuentos agregados del informe y, en la demo, huellas visualizadas como
+  picos y votos, no el audio de voz. Solo la consola elige archivos; la API
+  permite seleccionar únicamente las condiciones preparadas al arrancar.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
