@@ -16,9 +16,9 @@ DEMOS = {
     "music_db/song_c.wav": "626cea7b644e8cc51be7a5aff65139c659684195",
 }
 PUBLIC = re.compile(
-    r"(?:[\w-]+\.(?:py|md)|requirements\.txt|\.gitignore|"
+    r"(?:[\w-]+\.(?:py|md)|requirements(?:-lab)?\.txt|\.gitignore|"
     r"\.github/workflows/ci\.yml|"
-    r"\.githooks/pre-(?:commit|push)|docs/(?:[\w-]+\.md|constellations\.template\.html)|"
+    r"\.githooks/pre-(?:commit|push)|docs/(?:[\w-]+\.md|constellations\.template\.html|lab\.(?:html|css|js))|"
     r"scripts/[\w-]+\.(?:py|sh)|tests/[\w-]+\.py)"
 )
 LOCAL_PATH = re.compile(r"(?:/(?:Users|home)/[^/\s]+/|[A-Za-z]:[\\/]Users[\\/])")
@@ -59,6 +59,8 @@ def public_text(path, mode, oid):
         raise ValueError("Binary content or local user path")
     if GITHUB_TOKEN.search(text):
         raise ValueError("Possible GitHub token")
+    if path == "docs/lab.html" and ('id="trace"' in text or '<script src="/lab.js" defer></script>' not in text):
+        raise ValueError("Expected the interactive lab shell without a generated trace")
     if path == "docs/constellations.template.html":
         trace = '<script type="application/json" id="trace">__TRACE__</script>'
         if text.count(trace) != 1 or text.count('id="trace"') != 1:

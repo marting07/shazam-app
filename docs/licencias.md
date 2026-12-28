@@ -33,6 +33,16 @@ y conserva sus textos de licencia, avisos y obligaciones de código fuente aplic
 | cffi | 2.0.0 | MIT |
 | pycparser | 2.23 | BSD-3-Clause |
 
+Dependencias opcionales de [la API local](../requirements-lab.txt), agrupadas
+según la licencia declarada en los metadatos de las ruedas instaladas:
+
+| Licencia | Distribuciones |
+|---|---|
+| MIT | FastAPI, annotated-doc, annotated-types, anyio, h11, pydantic, pydantic-core, typing-inspection |
+| BSD-3-Clause | Uvicorn, click, idna, Starlette |
+| Apache-2.0 | opentelemetry-api |
+| PSF-2.0 | typing-extensions |
+
 La preparación del dataset invoca el ejecutable externo [FFmpeg](https://ffmpeg.org/legal.html).
 Sus términos dependen de la compilación. Gitleaks, pip-audit y actionlint se usan
 para desarrollo. Sus binarios quedan fuera del repositorio.

@@ -1,0 +1,144 @@
+"""Loopback-only interactive laboratory. No uploads, filesystem API or persistence."""
+
+import argparse
+from dataclasses import asdict
+from functools import lru_cache
+from pathlib import Path
+from threading import Lock
+from typing import Literal
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+import uvicorn
+
+import fingerprint as fp
+from lab_experiment import SOURCE_RATE, Settings, experiment, reference, samples
+
+
+ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT / "docs"
+
+
+class Parameters(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    source: Literal["tone", "tones", "pulses", "clip"]
+    rate: Literal[8000, 16000, 22050, 44100]
+    size: Literal[256, 512, 1024, 2048, 4096]
+    hop: int = Field(ge=32, le=4096)
+    padding: Literal[1, 2, 4]
+    window: Literal["boxcar", "hann", "hamming", "blackman"]
+    frequency: int = Field(ge=40, le=16000)
+    spacing: int = Field(ge=1, le=2000)
+    phase: int = Field(ge=-180, le=180)
+    amplitude: float = Field(ge=0, le=1)
+    noise: int = Field(ge=0, le=200)
+    method: Literal["fixed", "adaptive", "prominence", "regions", "suppress"]
+    threshold: int = Field(ge=-100, le=-10)
+    margin: int = Field(ge=1, le=50)
+    quota: int = Field(ge=1, le=20)
+    radius: int = Field(ge=1, le=12)
+    fan: int = Field(ge=1, le=20)
+    minimum: int = Field(ge=0, le=200)
+    maximum: int = Field(ge=0, le=200)
+    band: int = Field(ge=0, le=2048)
+    freq_step: Literal[1, 2, 4, 8, 16]
+    time_step: Literal[1, 2, 4, 8, 16]
+
+    @model_validator(mode="after")
+    def validate_grid(self):
+        if not self.size // 8 <= self.hop <= self.size:
+            raise ValueError("Salto fuera de los límites de la ventana")
+        if self.size * self.padding > 4096:
+            raise ValueError("La FFT admite hasta 4096 muestras")
+        if self.minimum > self.maximum:
+            raise ValueError("Zona temporal invertida")
+        return self
+
+
+def create_app(clip, port=8765):
+    if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
+        raise ValueError("Expected one second of finite mono audio at 44100 Hz")
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    host = f"127.0.0.1:{port}"
+    lock = Lock()
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        headers = request.headers
+        if (headers.get("host") != host or
+                headers.get("origin", "http://" + host) != "http://" + host or
+                headers.get("sec-fetch-site") == "cross-site"):
+            return JSONResponse({"error": "Origen no permitido"}, status_code=403)
+        if request.method == "POST":
+            length = headers.get("content-length", "")
+            if not length.isdigit() or len(length) > 4 or int(length) > 4096 or "transfer-encoding" in headers:
+                return JSONResponse({"error": "Tamaño no permitido"}, status_code=413)
+            if headers.get("content-type") != "application/json" or headers.get("x-lab") != "1":
+                return JSONResponse({"error": "Petición no permitida"}, status_code=403)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        )
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.get("/")
+    def page():
+        return FileResponse(ASSETS / "lab.html")
+
+    @app.get("/lab.css")
+    def css():
+        return FileResponse(ASSETS / "lab.css")
+
+    @app.get("/lab.js")
+    def javascript():
+        return FileResponse(ASSETS / "lab.js", media_type="text/javascript")
+
+    @app.get("/api/defaults")
+    def defaults():
+        return asdict(Settings())
+
+    @lru_cache(maxsize=12)
+    def baseline(source, frequency, spacing, phase, amplitude):
+        cfg = Settings(source=source, frequency=frequency, spacing=spacing,
+                       phase=phase, amplitude=amplitude)
+        return reference(samples(cfg, clip, SOURCE_RATE))
+
+    @app.post("/api/experiment")
+    def run(params: Parameters):
+        if not lock.acquire(blocking=False):
+            return JSONResponse({"error": "Laboratorio ocupado"}, status_code=429)
+        try:
+            cfg = Settings(**params.model_dump())
+            fixed = baseline(cfg.source, cfg.frequency, cfg.spacing, cfg.phase, cfg.amplitude)
+            return JSONResponse(experiment(cfg, clip, fixed))
+        finally:
+            lock.release()
+
+    return app
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--wav", type=Path, default=ROOT / "music_db/song_a.wav")
+    parser.add_argument("--start", type=float, default=0, help="Start of the one-second clip in seconds")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
+        parser.error("Use a port in 1024..65535 and a nonnegative start time")
+    _, audio = fp.FingerprintDB._load_audio_mono_float32(str(args.wav))
+    if args.start > len(audio)/SOURCE_RATE - 1:
+        parser.error("Choose a start with at least one second of remaining audio")
+    start = round(args.start * SOURCE_RATE)
+    app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port)
+    del audio
+    uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False,
+                access_log=False, limit_concurrency=12, ws="none")
+
+
+if __name__ == "__main__":
+    main()

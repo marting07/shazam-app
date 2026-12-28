@@ -75,13 +75,19 @@ correcto de `verify` emitido por GitHub Actions.
 
 ## Dependencias y datos
 
-- El listado incluye las ocho dependencias de ejecución directas y transitivas.
+- `requirements.txt` incluye las ocho dependencias de la app. Las dependencias
+  opcionales de la API local se fijan aparte en `requirements-lab.txt`.
   Para cada actualización revisa la versión y los hashes SHA-256 de las ruedas no
   retiradas en PyPI. Verifica en un entorno nuevo con los comandos del README
-  y ejecuta `pip-audit --strict --disable-pip --no-deps -r requirements.txt`
+  y ejecuta `pip-audit --strict --disable-pip --no-deps -r requirements.txt -r requirements-lab.txt`
   desde un entorno de herramientas separado. Revisa los [avisos](docs/licencias.md).
 - El micrófono se procesa en memoria. El evaluador de archivos escribe recortes
   temporales. Ejecuta el análisis con datos locales de confianza.
+- Usa el laboratorio interactivo solo en un equipo de confianza. No publiques
+  su puerto ni uses túneles. La API local no autentica a otros procesos del
+  equipo y devuelve 256 muestras de la señal y datos derivados. El servidor
+  solo sirve los tres archivos de interfaz `docs/lab.html`, `docs/lab.js` y
+  `docs/lab.css`. No guardes resultados ni datos de audio en esas rutas.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
