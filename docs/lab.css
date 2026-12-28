@@ -194,6 +194,15 @@ td:first-child,th:first-child{text-align:left}
 #hybridStudy{margin-top:42px}
 #hybrid table{table-layout:fixed;font-size:15px;overflow-wrap:anywhere}
 #hybridRows td:last-child{color:var(--blue);font-weight:500}
+#coherence{background:linear-gradient(135deg,#f8faff,#edf3ff);border-block:1px solid #dde6f8}
+#coherence canvas{height:clamp(250px,24vw,360px)}
+#coherenceCase{display:block;max-width:100%;margin:8px 0 20px}
+#peakLayers,#coherence table{margin-top:15px}
+#coherenceCut{margin:12px 0 18px}
+#cutValue{font-size:24px}
+#coherence table{table-layout:fixed;font-size:15px;overflow-wrap:anywhere}
+#pairVerdict,#coherenceLive,#coherenceRows td:last-child{color:var(--blue);font-weight:500}
+#pairTitle,#coherenceLive{overflow-wrap:anywhere}
 @media(min-width:1101px) and (max-width:1250px){nav{gap:14px}}
 @media(max-width:1100px){nav{gap:14px;font-size:14px}.outline{padding:8px}.brand{font-size:20px;gap:8px}}
 @media(max-width:900px){

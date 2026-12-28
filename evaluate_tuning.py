@@ -10,6 +10,7 @@ from time import perf_counter
 import numpy as np
 
 import lab_hybrid
+import lab_coherence
 from lab_catalog import Catalog
 from lab_confidence import LENGTH, manifest_id, read_audio, select_tracks
 from lab_scale import CASES, cases, previous_ids, save
@@ -60,23 +61,30 @@ def run(args):
     index = TuningIndex(args.catalog, args.index)
     paths = sources(plan, args.known, args.unknown, index.names)
     seed_base = plan["seed"]
-    if args.holdout_reports or args.fresh_reports:
-        args.confidence, args.robustness, args.adaptive = args.holdout_reports or args.fresh_reports
+    reports = args.holdout_reports or args.fresh_reports or args.coherence_reports
+    if reports:
+        args.confidence, args.robustness, args.adaptive = reports
         excluded, _ = previous_ids(index, args)
         excluded.update(p.stem for p in paths)
         seed_base = 1401
         paths = select_tracks(index.names, args.known, args.unknown, 15, random.Random(seed_base),
                               exclude=excluded)
-        if args.fresh_reports:
+        if args.fresh_reports or args.coherence_reports:
             excluded.update(p.stem for p in paths)
             seed_base = 1501
             paths = select_tracks(index.names, args.known, args.unknown, 15, random.Random(seed_base),
+                                  exclude=excluded)
+        if args.coherence_reports:
+            excluded.update(p.stem for p in paths)
+            seed_base = 1601
+            paths = select_tracks(index.names, args.known, args.unknown, 50, random.Random(seed_base),
                                   exclude=excluded)
     catalog = Catalog(args.catalog) if args.hybrid else None
     args.output.mkdir(parents=True, mode=0o700)
     save(args.output/"inputs.json", [p.stem for p in paths])
     totals = {k: dict(correct=0, wrong=0, missed=0, falseAccept=0, rejected=0) for k in CASES}
     spectral = {k: v.copy() for k, v in totals.items()}
+    verified = {k: v.copy() for k, v in totals.items()}
     reasons = {}
     times = []
     for i, path in enumerate(paths):
@@ -93,6 +101,11 @@ def run(args):
                 key = result["reason"]
                 reasons[key] = reasons.get(key, 0)+1
                 result["outcome"] = outcome(dict(base, accepted=result["accepted"]), expected)
+                if args.coherence_reports:
+                    check = lab_coherence.verify(index, clip, base, result)
+                    check["outcome"] = outcome(dict(base, accepted=check["accepted"]), expected)
+                    verified[k][check["outcome"]] += 1
+                    result["verification"] = check
             else:
                 result = index.search(clip)
                 result["outcome"] = outcome(result, expected)
@@ -108,6 +121,9 @@ def run(args):
     if catalog:
         report.update(hybridVersion=lab_hybrid.VERSION, spectral=spectral, reasons=reasons,
                       tail=np.round(np.percentile(times, [99, 100]), 2).tolist())
+    if args.coherence_reports:
+        report.update(coherenceVersion=lab_coherence.VERSION, threshold=lab_coherence.THRESHOLD,
+                      verified=verified)
     save(args.output/"report.json", report)
 
 
@@ -121,6 +137,12 @@ if __name__ == "__main__":
     group.add_argument("--fresh-reports", type=Path, nargs=3,
                        metavar=("CONFIDENCE", "ROBUSTNESS", "ADAPTIVE"),
                        help="Test 30+30 new IDs excluding the phase 14 holdout too")
+    group.add_argument("--coherence-reports", type=Path, nargs=3,
+                       metavar=("CONFIDENCE", "ROBUSTNESS", "ADAPTIVE"),
+                       help="Compare hybrid and coherence on 100+100 IDs excluding phases 10-15")
     for name in ("catalog", "index", "study", "known", "unknown", "speech", "output"):
         parser.add_argument("--"+name, type=Path, required=True)
-    run(parser.parse_args())
+    args = parser.parse_args()
+    if args.coherence_reports:
+        args.hybrid = True
+    run(args)

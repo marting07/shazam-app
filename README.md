@@ -200,6 +200,26 @@ Keep the original directories and reports unchanged to reproduce the exclusions.
 Add `--hybrid-report data/results/hybrid/report.json --hybrid-validation data/results/hybrid-fresh/report.json`
 to the full phase 14 server command. See the [decision rules](docs/lab.md#15--decisión-híbrida).
 
+[Phase 16](http://127.0.0.1:8765/#coherence) overlays aligned spectral peaks
+from phase 15 errors and a correct control. It compares the hybrid with an
+experimental filter on 100 new catalog tracks and 100 new absent IDs.
+Repeat the phase 14 evaluation with `--output data/results/coherence-validation`
+and append `--coherence-reports data/results/confidence.json data/results/robustness.json data/results/adaptive.json`.
+Then prepare the two partial ROC curves from trusted local studies:
+
+```bash
+python coherence_study.py --catalog data/db/lab_catalog_999_v1 \
+  --index data/db/tuning_999_v1 --known data/subsets/fma_small_1000_wav \
+  --unknown data/public/fma_small --speech data/results/voice.wav \
+  --examples data/results/hybrid-fresh --validation data/results/coherence-validation \
+  --output data/results/coherence.json
+```
+
+Add `--coherence-report data/results/coherence.json` to the phase 15 server.
+Use the same input directories, speech and indices throughout. The threshold
+slider only explores saved counts. See the [guide](docs/lab.md#16--coherencia-temporal)
+before interpreting design and validation results.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

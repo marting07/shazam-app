@@ -142,6 +142,11 @@ correcto de `verify` emitido por GitHub Actions.
   La interfaz recibe métricas agregadas de los estudios y la evidencia de
   la consulta en curso. Mantén las listas de IDs y los resultados por pista
   en `data/results/`. La etiqueta de comprobación no sale de la pestaña.
+- La fase 16 reconstruye consultas desde estudios y fuentes locales de
+  confianza. Conserva informes, IDs, mapas y capturas en `data/results/`.
+  El servidor lee por consola un informe de hasta 256 KiB. Expone dos curvas,
+  IDs y picos de hasta 13 comparaciones, no los audios de esos ejemplos.
+  El deslizador no envía peticiones. No hay nuevas rutas de captura.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
