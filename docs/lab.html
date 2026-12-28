@@ -236,6 +236,7 @@
    <a class="traceLink" href="#adaptive" id="toAdaptive" hidden>Ver decisión adaptativa ↓</a>
    <a class="traceLink" href="#scale" id="toScale" hidden>Comprobar la captura ↓</a>
    <a class="traceLink" href="#tuning" id="toTuning" hidden>Medir tono y velocidad ↓</a>
+   <a class="traceLink" href="#hybrid" id="toHybrid" hidden>Ver la decisión híbrida ↓</a>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
    <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
@@ -473,6 +474,46 @@
        <table><thead><tr><th>Índice</th><th>Mediana</th><th>P95</th></tr></thead><tbody id="tuneTimes"></tbody></table>
        <p class="note">Ejecuciones separadas. No incluyen construir ni cargar los índices. La carga del equipo y la caché pueden cambiar los tiempos.</p>
        <p class="note">La muestra de la fase 13 sirvió para diseñar este experimento. Hace falta una muestra nueva antes de elegir el motor.</p>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div></section>
+  <section id="hybrid"><div class="wrap">
+   <div class="tag">15　/　Decisión híbrida</div>
+   <h2>¿Cuándo conviene <em>pedir otra opinión?</em></h2>
+   <p id="hybridIntro">Activa el catálogo y el índice espectral con --catalog y --tuning-index.</p>
+   <div id="hybridBody" hidden>
+    <div class="choices">
+     <label>Fragmento <select id="hybridCase"></select></label>
+     <button id="hybridDemo" class="primary">Comparar sin micrófono</button>
+     <a class="traceLink" href="#listen">Usar el micrófono ↑</a>
+    </div>
+    <p class="note" id="hybridEffect"></p>
+    <div class="hybridFlow">
+     <div><h3>01　Espectro</h3><strong id="hybridSpectral"></strong><p id="hybridScore"></p>
+      <small>Acepta desde 0.40 con ventaja de 0.09. Para consultar huellas bastan 0.20 y 0.06.</small></div>
+     <div><h3>02　Huellas</h3><strong id="hybridVotes"></strong><p id="hybridMargin"></p>
+      <small>Se exigen 40 votos alineados, 50 % de ventaja sobre el segundo respecto al líder y 0.5 % de concentración.</small></div>
+     <div><h3>03　Decisión</h3><strong id="hybridVerdict"></strong><p id="hybridReason"></p>
+      <small>En un desempate, ambos líderes deben señalar la misma pista.</small></div>
+    </div>
+    <p id="hybridState" role="status"></p>
+    <p class="note">La fase 08 calcula ambas búsquedas para enseñarlas. La evaluación híbrida solo calcula huellas cuando hay que desempatar. Las puntuaciones no se suman.</p>
+    <div id="hybridStudy" hidden>
+     <h3>¿Qué cambia al consultar las huellas?</h3>
+     <label>Muestra <select id="hybridSet"><option value="design">Diseño</option></select></label>
+     <p id="hybridSample"></p>
+     <div class="fieldGrid">
+      <div>
+       <label>Métrica <select id="hybridMetric"></select></label>
+       <table><thead><tr><th>Condición</th><th>Espectral</th><th>Híbrido</th></tr></thead><tbody id="hybridRows"></tbody></table>
+      </div>
+      <div>
+       <h3>Coste del desempate</h3>
+       <p id="hybridCount"></p>
+       <table><thead><tr><th>Tiempo</th><th>Híbrido</th></tr></thead><tbody id="hybridTimes"></tbody></table>
+       <p class="note">Solo búsqueda local, sin preparar el audio ni cargar los índices. Las diez variantes de cada pista no son observaciones independientes.</p>
       </div>
      </div>
     </div>

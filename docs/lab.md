@@ -402,6 +402,44 @@ La evaluación independiente usa la semilla 1401, 30 pistas conocidas y
 30 ausentes. Diez variantes de una pista siguen siendo una sola fuente.
 La separación por ID no descarta grabaciones duplicadas con nombres distintos.
 
+## 15 / Decisión híbrida
+
+Abre [la fase 15](http://127.0.0.1:8765/#hybrid) con el catálogo y el índice
+de la fase 14. Prueba **Limpia**, **Ambiente** y **Distancia** en el mismo
+fragmento si configuraste la voz de la fase 11. El resultado depende del WAV
+y del instante de inicio. No se necesita micrófono para la demo.
+
+1. Si el líder espectral alcanza 0,40 y aventaja al segundo por al menos
+   0,09, se acepta sin consultar votos. No hay veto por huellas en esta ruta.
+2. Si no hay líder, su puntuación es inferior a 0,20 o la ventaja no llega
+   a 0,06, se rechaza. En los demás casos se consultan las huellas originales
+   del fragmento, sin probar correcciones de velocidad.
+3. Se acepta solo si ambos líderes tienen la misma ID y el primer pico de
+   votos alineados alcanza 40. Además, (primero − segundo) / primero debe
+   alcanzar el 50 % y primero / votos de esa pista debe alcanzar el 0,5 %.
+   Si no hay evidencia suficiente, se rechaza. No se suman escalas distintas.
+
+La fase 08 ya busca las huellas para explicar los votos. El lab reutiliza esa
+respuesta al terminar los cinco segundos y marca cuándo los votos son solo
+referencia. Para comprobar una captura propia, escribe la ID esperada o marca
+**Ausente del catálogo** en la fase 13. Compara las decisiones y pulsa
+**Limpiar**. La etiqueta no interviene en el reconocimiento.
+
+**Cómo interpretar la comparación.** El [evaluador](../evaluate_tuning.py)
+con `--hybrid` sí omite búsquedas innecesarias. Mide las dos estrategias sobre
+el mismo audio y registra la latencia del híbrido, incluida la búsqueda por
+huellas cuando se activa. P99 y máximo permiten detectar esperas poco comunes.
+No son tiempos de captura ni de la interfaz. Los umbrales se eligieron con
+la muestra de diseño. La opción `--fresh-reports` reconstruye y excluye las
+muestras anteriores, incluida la de semilla 1401, y selecciona 30 conocidas
+y 30 ausentes con semilla 1501. La separación es por ID, no por artista.
+Cada pista aporta diez consultas relacionadas. No uses los resultados de
+validación para ajustar umbrales sin reservar otra muestra.
+
+Esta regla puede recuperar rechazos, pero no elimina falsas aceptaciones
+espectrales. Revisa **Falso positivo** además de **ID correcta**. Es un
+experimento del lab, no una descripción del sistema comercial de Shazam.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su

@@ -184,6 +184,16 @@ td:first-child,th:first-child{text-align:left}
 #tuning table{table-layout:fixed;font-size:15px;overflow-wrap:anywhere}
 #tuneRows td:last-child,#tuneState{color:var(--blue);font-weight:500}
 #tuneMetrics{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.hybridFlow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:24px;margin:30px 0}
+.hybridFlow>div{border-top:2px solid var(--rule);padding-top:16px;overflow-wrap:anywhere}
+.hybridFlow h3{margin:0 0 14px;font-size:17px;color:var(--dim)}
+.hybridFlow strong{font-size:clamp(21px,2.1vw,30px);letter-spacing:-.04em;font-weight:500}
+.hybridFlow p{margin:6px 0 12px}
+.hybridFlow>div:last-child{border-color:var(--blue);color:var(--blue)}
+#hybridState{font-weight:500}
+#hybridStudy{margin-top:42px}
+#hybrid table{table-layout:fixed;font-size:15px;overflow-wrap:anywhere}
+#hybridRows td:last-child{color:var(--blue);font-weight:500}
 @media(min-width:1101px) and (max-width:1250px){nav{gap:14px}}
 @media(max-width:1100px){nav{gap:14px;font-size:14px}.outline{padding:8px}.brand{font-size:20px;gap:8px}}
 @media(max-width:900px){

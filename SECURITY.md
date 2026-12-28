@@ -137,6 +137,11 @@ correcto de `verify` emitido por GitHub Actions.
   comprueba compatibilidad, no autentica el contenido. `POST /api/tuning`
   solo recibe un tipo de efecto y un entero acotado. Devuelve candidatos,
   estimaciones y tiempos, no muestras. La ruta de micrófono no cambia.
+- La fase 15 reutiliza las búsquedas de la fase 08 y no añade rutas de
+  captura. Solo la consola selecciona los dos informes locales de confianza.
+  La interfaz recibe métricas agregadas de los estudios y la evidencia de
+  la consulta en curso. Mantén las listas de IDs y los resultados por pista
+  en `data/results/`. La etiqueta de comprobación no sale de la pestaña.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).
