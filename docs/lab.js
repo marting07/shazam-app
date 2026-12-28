@@ -573,7 +573,68 @@ async function runCalibration(){
   el('calStatus').textContent=e.message==='422'?'Límite de cálculo excedido. Prueba otras pistas.':'No se pudo calibrar. Inténtalo de nuevo.';
  }
 }
-let liveInfo,liveFrame,capture;
+let liveInfo,liveFrame,capture,catalogReport;
+function plotCandidates(rows,threshold){
+ const {g,w,h}=surface('catalogBars');
+ const width=w-48,step=(h-32)/5;
+ const x=v=>24+width*Math.log1p(v)/Math.log1p(Math.max(threshold,rows[0]?.score||0));
+ g.font='12px Menlo,monospace';
+ rows.slice(0,5).forEach((r,i)=>{
+  const y=22+i*step;
+  g.fillStyle='#e4edff';g.textAlign='left';g.fillText(r.name,24,y,w-130);
+  g.textAlign='right';g.fillText(fmt(r.score),w-24,y);
+  g.fillStyle=i?blue:mint;g.fillRect(24,y+7,x(r.score)-24,8);
+ });
+ g.strokeStyle=coral;g.setLineDash([4,4]);g.beginPath();
+ g.moveTo(x(threshold),10);g.lineTo(x(threshold),h-10);g.stroke();
+}
+function drawCatalog(){
+ if(!catalogReport)return;
+ const {candidates,expected,count,ms,empty}=catalogReport;
+ const remove=el('catalogExclude').checked&&expected!==null;
+ const rows=remove?candidates.filter(r=>r.id!==expected):candidates;
+ const threshold=el('catalogThreshold').valueAsNumber;
+ if(!el('catalogThreshold').checkValidity()||!Number.isInteger(threshold)){
+  el('catalogVerdict').textContent='Introduce un número entero de votos entre 1 y 50,000,001.';
+  return;
+ }
+ const best=rows[0],score=best?.score||0,margin=score-(rows[1]?.score||0);
+ let verdict;
+ if(score<threshold)verdict=remove?'Rechazo correcto: el origen está fuera del catálogo.':'Ninguna pista alcanza el umbral.';
+ else if(remove&&!margin)verdict='Falso positivo por ID: empate con '+fmt(score)+' votos sin la pista de origen.';
+ else if(remove)verdict='Falso positivo por ID: '+best.name+' alcanza el umbral sin la pista de origen.';
+ else if(!margin)verdict='Empate en el primer lugar. La identidad es ambigua.';
+ else if(expected===null)verdict='Candidata: '+best.name+'. No hay identidad verificada para esta consulta.';
+ else if(best.id===expected)verdict='Coincide con la pista de la demo: '+best.name+'.';
+ else verdict='Identificación incorrecta: '+best.name+' supera a la pista de la demo.';
+ el('catalogVerdict').textContent=verdict;
+ metrics('catalogMetrics',[['Pistas con votos',fmt(rows.length)+' / '+fmt(count-Number(remove))],
+  ['Margen en votos',rows.length>1?fmt(margin):'Sin rival'],['Búsqueda completa',fmt(ms)+' ms']]);
+ plotCandidates(rows,threshold);
+ const sizes=[300,500,count].filter((n,i,a)=>n<=count&&a.indexOf(n)===i);
+ el('catalogGrowth').replaceChildren(...sizes.map(n=>{
+  const group=rows.filter(r=>r.id<n);
+  return tableRow([fmt(n-Number(remove&&expected<n)),fmt(group.length),
+   fmt(group.reduce((sum,r)=>sum+r.votes,0)),fmt(group[0]?.score||0)]);
+ }));
+ el('catalogTop').replaceChildren(...rows.slice(0,5).map(r=>tableRow([
+  r.name,fmt(r.votes),fmt(r.score),fmt(r.offset*liveInfo.hop/liveInfo.rate)+' s'])));
+ el('catalogDetails').textContent='Tiempo de una búsqueda sobre '+fmt(count)+
+  ' pistas, sin extracción de huellas. '+fmt(count-empty.length)+' tienen huellas. Los filtros se aplican después. '+
+  (expected===null?'No se conoce el origen en el índice.':'Origen según el nombre del WAV: '+liveInfo.tracks[0].name+'.');
+}
+function showCatalog(data){
+ catalogReport=data&&!data.error?data:null;
+ el('catalogReport').hidden=!catalogReport;
+ el('catalogExclude').checked=false;
+ el('catalogExclude').disabled=data?.expected==null;
+ el('catalogThreshold').value=5;
+ el('catalogStatus').textContent=data?.error||(liveInfo.catalogSize?
+  fmt(liveInfo.catalogSize)+' pistas indexadas. '+(data?'Resultados del último corte completo de la fase 08.':
+   'Ejecuta la demo o completa una captura de cinco segundos en la fase 08.'):
+  'Sin índice compacto. Inicia el laboratorio con --catalog para comparar el catálogo completo.');
+ drawCatalog();
+}
 function drawLive(){
  if(!liveInfo)return;
  const {rate,hop,size,tracks}=liveInfo,r=liveFrame,seconds=t=>t*hop/rate;
@@ -632,6 +693,8 @@ function stopLive(message){
   session.pcm?.fill(0);
  }
  el('micStart').disabled=el('micDemo').disabled=false;
+ el('catalogDemo').disabled=!liveInfo.catalogSize;
+ if(!liveFrame?.catalog)showCatalog(null);
  el('micStop').disabled=true;el('micClear').disabled=false;
  el('micState').textContent=message;
 }
@@ -649,6 +712,7 @@ async function sendLive(session){
   const data=await response.json();
   if(capture!==session)return;
   liveResults(data,n===session.total);
+  if(data.catalog)showCatalog(data.catalog);
   session.busy=false;
   if(n===session.total)stopLive(session.demo?'Demo terminada.':'Micrófono apagado. Análisis terminado.');
   else if(n<session.steps)sendLive(session);
@@ -665,6 +729,7 @@ function receiveBlock(session,block){
  if(session.steps===session.total){
   releaseMic(session);
   el('micState').textContent='Captura terminada. Calculando resultado…';
+  if(liveInfo.catalogSize)el('catalogStatus').textContent='Buscando en '+fmt(liveInfo.catalogSize)+' pistas. La primera lectura del índice puede tardar.';
  }
  sendLive(session);
 }
@@ -672,12 +737,15 @@ function clearLive(){
  el('micTime').textContent='0 / 5 s';el('micProgress').value=0;
  el('micState').textContent='Micrófono apagado.';el('micClear').disabled=true;
  liveResults(null);
+ showCatalog(null);
 }
 async function startLive(demo){
  if(capture||document.hidden)return;
  clearLive();
  const s={demo,controller:new AbortController(),steps:0,total:demo?liveInfo.demoSteps:10};
  capture=s;
+ el('catalogDemo').disabled=true;
+ if(liveInfo.catalogSize)el('catalogStatus').textContent='Esperando el último corte de la fase 08…';
  el('micStart').disabled=el('micDemo').disabled=true;el('micStop').disabled=false;
  if(demo){
   el('micState').textContent='Demo con '+liveInfo.tracks[0].name+' · micrófono apagado';
@@ -719,6 +787,10 @@ async function initLive(){
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
   el('micDemo').onclick=()=>startLive(true);
+  el('catalogDemo').disabled=!liveInfo.catalogSize;
+  el('catalogDemo').onclick=()=>startLive(true);
+  el('catalogExclude').onchange=drawCatalog;
+  el('catalogThreshold').oninput=drawCatalog;
   el('micStop').onclick=()=>stopLive('Detenido. Se conserva el último análisis.');
   el('micEmergency').onclick=el('micStop').onclick;
   el('micClear').onclick=clearLive;
@@ -776,6 +848,7 @@ function init(data){
    if(result){ribbon();plots();drawMap('stars');drawMap('zone');drawReplay();drawStress()}
    if(report)drawDecision();
    drawLive();
+   drawCatalog();
   },80);
  });
  setLayer('both');sync();

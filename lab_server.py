@@ -16,6 +16,7 @@ import uvicorn
 
 import fingerprint as fp
 from lab_calibration import calibrate, calibration_tracks
+from lab_catalog import Catalog
 from lab_live import MAX_SAMPLES, STEP, LiveCatalog, pcm_samples, reference_slice
 from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
                             query_index, reference, samples)
@@ -69,7 +70,7 @@ class CalibrationRequest(BaseModel):
 
 
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
-               live_catalog=None):
+               live_catalog=None, catalog_index=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -129,13 +130,15 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     @app.get("/api/live")
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
+                    catalogSize=len(catalog_index.names) if catalog_index else 0,
                     rate=SOURCE_RATE, hop=fp.FINGERPRINT_HOP_LENGTH, size=fp.FINGERPRINT_WINDOW_SIZE)
 
-    async def analyze(query):
+    async def analyze(query, final, source=None):
         if not live_lock.acquire(blocking=False):
             return JSONResponse({"error": "Análisis ocupado"}, status_code=429)
         try:
-            return await run_in_threadpool(live_catalog.analyze, query)
+            return await run_in_threadpool(live_catalog.analyze, query,
+                                           catalog_index if final else None, source)
         except ValueError:
             return JSONResponse({"error": "Límite de análisis excedido"}, status_code=422)
         finally:
@@ -147,13 +150,14 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
             query = pcm_samples(await request.body())
         except ValueError:
             return JSONResponse({"error": "PCM no válido"}, status_code=400)
-        return await analyze(query)
+        return await analyze(query, len(query) == MAX_SAMPLES)
 
     @app.post("/api/live/demo")
     async def demo(steps: int):
         if not 1 <= steps <= len(live_catalog.demo)//STEP:
             return JSONResponse({"error": "Duración no válida"}, status_code=400)
-        return await analyze(live_catalog.demo[:steps*STEP])
+        return await analyze(live_catalog.demo[:steps*STEP], steps*STEP == len(live_catalog.demo),
+                             live_catalog.tracks[0]["name"])
 
     @app.get("/api/defaults")
     def defaults():
@@ -216,6 +220,7 @@ def main():
     parser.add_argument("--compare", type=Path, action="append",
                         help="Additional trusted WAV (repeat up to three times)")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--catalog", type=Path, help="Trusted packed lab index folder (read only)")
     parser.add_argument("--calibration-dir", type=Path,
                         help="Trusted folder with at least 24 WAVs for independent calibration")
     args = parser.parse_args()
@@ -249,7 +254,8 @@ def main():
         app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
                          context=(args.wav.stem, excerpt), alternatives=alternatives,
                          offset=(start-left)/SOURCE_RATE, calibration_dir=args.calibration_dir,
-                         live_catalog=LiveCatalog(live_tracks, start))
+                         live_catalog=LiveCatalog(live_tracks, start),
+                         catalog_index=Catalog(args.catalog) if args.catalog else None)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     del audio, live_tracks

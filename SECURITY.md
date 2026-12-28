@@ -102,6 +102,12 @@ correcto de `verify` emitido por GitHub Actions.
   o salir corta el flujo; una solicitud ya enviada puede terminar de procesarse.
   Los resultados derivados permanecen visibles hasta limpiarlos o cerrar la página.
   No captures audio de terceros sin su consentimiento.
+- La fase 09 acepta por consola un directorio de índice local de confianza.
+  Conserva `postings.bin` y `manifest.json` juntos bajo `data/`. Contienen
+  huellas y nombres de pistas. El servidor mapea el índice en solo lectura;
+  no lo reemplaces mientras esté en uso. Los resultados pueden incluir el
+  nombre sin extensión y los votos de todas las pistas con coincidencias.
+  No uses índices externos: la comprobación del formato no autentica los datos.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
   persiste el riesgo de consumo excesivo de recursos. No descargues ni importes
   bases externas. Consulta las [advertencias de Python](https://docs.python.org/3/library/pickle.html).

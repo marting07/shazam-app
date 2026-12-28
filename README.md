@@ -45,6 +45,27 @@ and sends up to five seconds of mono PCM to the loopback server for in-memory
 analysis. Stop at any time or hide the tab. Use a browser with AudioWorklet
 support. Keep the server local; never expose it through a tunnel.
 
+### Full catalog (optional)
+
+To compare the final live query against the entire local WAV subset, build a
+separate packed index in a **new** directory under `data/`. This does not
+load or replace a production pickle. For the 999-track subset:
+
+```bash
+python build_lab_catalog.py --music-dir data/subsets/fma_small_1000_wav \
+  --output data/db/lab_catalog_999_v1 --expect 999
+python lab_server.py --wav data/subsets/fma_small_1000_wav/000/000200.wav \
+  --start 5.294 --catalog data/db/lab_catalog_999_v1
+```
+
+Open [Catálogo](http://127.0.0.1:8765/#catalog) and select **Probar demo**.
+Use **Retirar la pista de la demo** to see the strongest competing matches.
+The demo identifies the expected track by filename stem, not by audio verification.
+Use unique stems and rebuild after changing the WAVs. The builder accepts
+1 to 1024 trusted WAVs, 1 to 60 seconds each. Omit `--expect` for other sizes.
+The initial disk read can take several seconds. See the [guide](docs/lab.md)
+for the scoring limits and how to interpret a simulated exclusion.
+
 ## Offline viewer
 
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:

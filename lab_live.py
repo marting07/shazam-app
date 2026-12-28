@@ -43,7 +43,7 @@ class LiveCatalog:
         query = source[start-left:start-left+MAX_SAMPLES]
         self.demo = query[:len(query)//STEP*STEP].copy()
 
-    def analyze(self, query):
+    def analyze(self, query, catalog=None, source=None):
         peaks = fp._compute_constellation_map(query, RATE)
         if len(peaks) > 25000:
             raise ValueError("Peak limit exceeded")
@@ -58,6 +58,12 @@ class LiveCatalog:
                             for track, t in postings.get(key, ()) if track == leader)
         offset = max(histogram, key=histogram.get, default=None)
         stride = max(1, (len(peaks) + 2999) // 3000)
-        return dict(seconds=len(query)/RATE, peakCount=len(peaks), pairs=len(hashes),
+        result = dict(seconds=len(query)/RATE, peakCount=len(peaks), pairs=len(hashes),
                     peaks=peaks[::stride].tolist(), histogram=sorted(histogram.items()),
                     offset=offset, leader=leader, scores=[scores.get(i, 0) for i in range(len(self.tracks))])
+        if catalog is not None:
+            try:
+                result["catalog"] = catalog.search(hashes, source)
+            except ValueError:
+                result["catalog"] = {"error": "Catálogo inválido o límite de votos excedido."}
+        return result
