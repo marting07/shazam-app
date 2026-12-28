@@ -237,6 +237,7 @@
    <a class="traceLink" href="#scale" id="toScale" hidden>Comprobar la captura ↓</a>
    <a class="traceLink" href="#tuning" id="toTuning" hidden>Medir tono y velocidad ↓</a>
    <a class="traceLink" href="#hybrid" id="toHybrid" hidden>Ver la decisión híbrida ↓</a>
+   <a class="traceLink" href="#coherence" id="toCoherence" hidden>Investigar coincidencias falsas ↓</a>
    <table><thead><tr><th>Pista local</th><th>Tramo en el índice</th><th>Máximo de votos</th></tr></thead><tbody id="micTracks"></tbody></table>
    <p class="note" id="micNote"></p>
    <p class="note">Esta vista solo compara los tramos de la tabla. El umbral de la app es de 5 votos, no una garantía de identidad.</p>
@@ -517,6 +518,52 @@
       </div>
      </div>
     </div>
+   </div>
+  </div></section>
+  <section id="coherence"><div class="wrap">
+   <div class="tag">16　/　Coherencia temporal</div>
+   <h2>Se parecen. <em>¿Cambian al mismo tiempo?</em></h2>
+   <p id="coherenceIntro">Prepara los ejemplos con coherence_study.py y activa --coherence-report.</p>
+   <div id="coherenceBody" hidden>
+    <div class="fieldGrid">
+     <div>
+      <canvas id="coherenceMap" aria-label="Picos de frecuencia alineados de consulta y referencia en cinco segundos"></canvas>
+      <div class="choices" id="peakLayers">
+       <button data-layer="both" aria-pressed="true">Superponer</button>
+       <button data-layer="query" aria-pressed="false">Consulta</button>
+       <button data-layer="reference" aria-pressed="false">Referencia</button>
+      </div>
+      <p class="note">Consulta en naranja, referencia en azul. Las filas son bandas logarítmicas, 48 por octava desde 180 Hz. El mapa muestra hasta 350 máximos por señal; el cálculo usa todas las bandas.</p>
+     </div>
+     <div>
+      <label for="coherenceCase">Ejemplos de la fase 15</label>
+      <select id="coherenceCase"></select>
+      <h3 id="pairTitle"></h3>
+      <p id="pairTransform"></p>
+      <p id="pairReason"></p>
+      <p id="pairVerdict" role="status"></p>
+     </div>
+    </div>
+    <h3>¿Cuántos aciertos cuesta evitar un error?</h3>
+    <label>Muestra <select id="rocSample"><option value="curve">Validación independiente</option><option value="design">Diseño con fase 15</option></select></label>
+    <p id="rocNote"></p>
+    <p class="note">El umbral solo filtra aceptaciones espectrales. Las confirmaciones por huellas se conservan. Cada pista aporta diez variantes.</p>
+    <div class="fieldGrid">
+     <div>
+      <canvas id="coherenceRoc" aria-label="Curva ROC parcial: tasa de detección frente a tasa de falsos positivos"></canvas>
+      <p class="note">Eje horizontal: falsos positivos entre ausentes. Eje vertical: conocidas aceptadas, incluso si la ID es errónea. El gráfico amplía la zona alcanzable. Naranja: fase 15. Azul: regla fija. Verde: selección.</p>
+     </div>
+     <div>
+      <label for="coherenceCut">Umbral de evidencia</label>
+      <output id="cutValue" for="coherenceCut"></output>
+      <input id="coherenceCut" type="range" min="0" max="100" step="1" value="16">
+      <div class="choices"><button id="cutOff">Sin filtro</button><button id="cutReset">Regla fija</button></div>
+      <table><thead><tr><th>Consultas</th><th>Antes</th><th>Ahora</th></tr></thead><tbody id="coherenceRows"></tbody></table>
+      <p class="note" id="cutSummary" role="status"></p>
+     </div>
+    </div>
+    <p id="coherenceLive" role="status"></p>
+    <a class="traceLink" href="#listen">Probar la regla fija en la fase 08 ↑</a>
    </div>
   </div></section>
   <section id="comparison"><div class="wrap">

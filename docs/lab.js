@@ -945,6 +945,60 @@ function initHybrid(){
  };
  metric.onchange();
 }
+let peakLayer='both';
+function drawCoherence(){
+ const r=liveInfo?.coherence;
+ if(!r)return;
+ const item=r.examples[el('coherenceCase').selectedIndex];
+ if(!item)return;
+ const map=axes('coherenceMap',5,0,240,'s','Banda');
+ for(const [key,color] of [['reference',blue],['query',coral]]){
+  if(peakLayer!=='both'&&peakLayer!==key)continue;
+  for(const [t,f] of item[key])map.dot(map.x(t/20),map.y(f),color,key==='reference'?2.5:1.5);
+ }
+ const sample=el('rocSample').value,curve=r[sample],size=sample==='design'?300:r.perClass;
+ const cut=el('coherenceCut').valueAsNumber,base=curve[0],chosen=curve[cut];
+ el('rocNote').textContent=sample==='design'?'30 pistas conocidas y 30 ausentes. Estos errores sirvieron para diseñar el filtro.':
+  '100 pistas conocidas y 100 ausentes, distintas de las muestras anteriores.'+
+  (base[2]===0?' La curva es vertical porque el híbrido ya rechazó todas las ausentes.':'');
+ const rate=n=>100*n/size;
+ const roc=axes('coherenceRoc',Math.max(1,Math.ceil(rate(base[2]))),0,100,'%','%');
+ const point=([correct,wrong,fp])=>[roc.x(rate(fp)),roc.y(rate(correct+wrong))];
+ roc.g.beginPath();
+ for(const row of curve)roc.g.lineTo(...point(row));
+ roc.g.lineWidth=2;roc.g.strokeStyle='#d4e3ff';roc.g.stroke();
+ for(const [i,color,radius] of [[0,coral,8],[r.threshold,blue,6],[cut,mint,4]])
+  roc.dot(...point(curve[i]),color,radius);
+ el('cutValue').textContent=(cut/100).toFixed(2);
+ el('pairTitle').textContent=item.source+' → '+item.target;
+ el('pairTransform').textContent='Alineación estimada: '+fmt(item.speed)+' % de velocidad y '+fmt(item.semitones)+' semitonos.';
+ el('pairReason').textContent='Ventaja: '+item.gap.toFixed(3)+'. Correlación tras restar la media de cada banda: '+
+  item.correlation.toFixed(3)+'. Evidencia: el mayor valor entre la ventaja y la mitad de la correlación, '+item.score.toFixed(3)+'.';
+ const keep=item.confirmed||item.score>=cut/100;
+ el('pairVerdict').textContent=(item.falseAccept?'Falso positivo':'Acierto')+' de fase 15 · '+
+  (item.confirmed?'Se conserva por huellas.':keep?'Se acepta con este umbral.':'Se rechaza con este umbral.');
+ el('coherenceRows').replaceChildren(...['ID correcta','ID errónea','Falso positivo'].map((name,i)=>
+  tableRow([name,fmt(base[i]),fmt(chosen[i])])));
+ el('cutSummary').textContent='Falsos positivos evitados: '+fmt(base[2]-chosen[2])+'. Aciertos perdidos: '+
+  fmt(base[0]-chosen[0])+'. Simulación local: no cambia la regla fija de '+(r.threshold/100).toFixed(2)+'.';
+}
+function initCoherence(){
+ const r=liveInfo.coherence;
+ if(!r)return;
+ el('coherenceBody').hidden=el('toCoherence').hidden=false;
+ el('coherenceIntro').textContent='Dos pistas pueden compartir frecuencias sin compartir ritmo. Compara sus picos tras corregir el tiempo y el tono estimados.';
+ const select=el('coherenceCase'),slider=el('coherenceCut');
+ r.examples.forEach((item,i)=>select.add(new Option((item.falseAccept?'Error':'Control')+' · '+item.source+' · '+scaleNames[item.condition],i)));
+ select.onchange=slider.oninput=el('rocSample').onchange=drawCoherence;
+ for(const b of el('peakLayers').children)b.onclick=()=>{
+  peakLayer=b.dataset.layer;
+  for(const other of el('peakLayers').children)other.setAttribute('aria-pressed',b===other);
+  drawCoherence();
+ };
+ el('cutOff').onclick=()=>{slider.value=0;drawCoherence()};
+ el('cutReset').onclick=()=>{slider.value=r.threshold;drawCoherence()};
+ el('cutReset').onclick();
+}
 let physicalResult=null;
 function checkPhysical(){
  const absent=el('physicalAbsent').checked,input=el('physicalId'),state=el('physicalState');
@@ -953,10 +1007,11 @@ function checkPhysical(){
  if(!absent&&!input.value.trim()){state.textContent='Indica la etiqueta para comprobar el resultado.';return}
  const verdict=name=>!name?(absent?'Rechazo correcto':'Rechazo de conocida'):
   (absent?'Falso positivo':input.value.trim()===name?'Acierto':'ID errónea')+' ('+name+')';
- const {adaptive,tuning,hybrid}=physicalResult,lines=[];
+ const {adaptive,tuning,hybrid,coherence}=physicalResult,lines=[];
  if(adaptive?.trials)lines.push('Adaptativa: '+verdict(adaptive.trials.find(t=>t.percent===adaptive.selected)?.leader));
  if(tuning)lines.push('Espectral: '+verdict(tuning.accepted&&tuning.candidates[0].name));
  if(hybrid)lines.push('Híbrida: '+verdict(hybrid.accepted&&tuning.candidates[0].name));
+ if(coherence)lines.push('Coherencia: '+verdict(coherence.accepted&&tuning.candidates[0].name));
  state.textContent=lines.join(' · ');
 }
 function initScale(){
@@ -1105,11 +1160,15 @@ async function sendLive(session){
   liveResults(data,n===session.total);
   if(data.tuning)showTuning(data.tuning,session.demo?'Demo de la fase 08':'Micrófono');
   if(data.hybrid)showHybrid(data,session.demo?'Demo · '+fieldCases[session.condition][0]:'Micrófono · 5 s');
+  if(data.coherence)el('coherenceLive').textContent=(session.demo?'Demo':'Micrófono')+' · Regla fija: '+
+   (data.coherence.accepted?'aceptar '+data.tuning.candidates[0].name:'rechazar')+
+   ' · '+(!data.hybrid.accepted?'El híbrido ya rechazó.':data.hybrid.reason==='confirmed'?'Confirmación por huellas.':
+    'Evidencia '+data.coherence.score.toFixed(3)+'.');
   if(data.catalog){
    showCatalog(data.catalog);
    showAdaptive(data.adaptive||{error:data.catalog.error});
    if(!session.demo&&(data.adaptive?.trials||data.hybrid)){
-    physicalResult={adaptive:data.adaptive,tuning:data.tuning,hybrid:data.hybrid};checkPhysical();
+    physicalResult={adaptive:data.adaptive,tuning:data.tuning,hybrid:data.hybrid,coherence:data.coherence};checkPhysical();
    }
    if(session.demo)el('catalogStatus').textContent+=' Demo: '+fieldCases[session.condition][0]+'.';
   }
@@ -1134,6 +1193,7 @@ function receiveBlock(session,block){
  sendLive(session);
 }
 function clearLive(){
+ el('coherenceLive').textContent='Sin consulta de la fase 08.';
  showHybrid(null,'Elige una demo o inicia una captura en la fase 08.');
  tuningRevision++;showTuning(null,'Pulsa Identificar fragmento para probar el ajuste.');
  physicalResult=null;checkPhysical();
@@ -1201,6 +1261,7 @@ async function initLive(){
   initScale();
   initTuning();
   initHybrid();
+  initCoherence();
   clearLive();
   el('micStart').disabled=el('micDemo').disabled=false;
   el('micStart').onclick=()=>startLive(false);
@@ -1270,6 +1331,7 @@ function init(data){
    drawField();
    drawWarp();
    drawTuning();
+   drawCoherence();
   },80);
  });
  setLayer('both');sync();

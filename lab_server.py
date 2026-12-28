@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
+import lab_coherence
 import lab_hybrid
 from lab_adaptive import VERSION, live_decision
 from lab_calibration import calibrate, calibration_tracks
@@ -198,6 +199,51 @@ class HybridReport(TuningReport):
         return {k: data[k] for k in ("size", "spectral", "outcomes", "reasons", "latency", "tail")}
 
 
+class PeakExample(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    source: str = Field(min_length=1, max_length=255, pattern=r"^[^/\\]+$")
+    target: str = Field(min_length=1, max_length=255, pattern=r"^[^/\\]+$")
+    condition: str
+    speed: float = Field(ge=-4, le=4)
+    semitones: float = Field(ge=-2, le=2)
+    gap: float = Field(ge=0, le=2)
+    score: float = Field(ge=0, le=2)
+    correlation: float = Field(ge=-1, le=1)
+    confirmed: bool
+    accepted: bool
+    falseAccept: bool
+    query: list[tuple[int, int]] = Field(max_length=350)
+    reference: list[tuple[int, int]] = Field(max_length=350)
+
+
+class CoherenceReport(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    version: int
+    manifest: str
+    threshold: int
+    perClass: int
+    curve: list[tuple[int, int, int]] = Field(min_length=101, max_length=101)
+    design: list[tuple[int, int, int]] = Field(min_length=101, max_length=101)
+    examples: list[PeakExample] = Field(min_length=1, max_length=13)
+
+    def checked(self, folder):
+        if (self.manifest != manifest_id(folder) or self.version != lab_coherence.VERSION
+                or self.threshold != lab_coherence.THRESHOLD or self.perClass != 100*len(CASES)):
+            raise ValueError("Incompatible coherence study")
+        for curve, size in ((self.curve, self.perClass), (self.design, 30*len(CASES))):
+            previous = (size,)*3
+            for row in curve:
+                if row[0]+row[1] > size or any(not 0 <= n <= p for n, p in zip(row, previous)):
+                    raise ValueError("Invalid ROC counts")
+                previous = row
+        for item in self.examples:
+            if (item.condition not in CASES or item.falseAccept != (item.source != item.target)
+                    or item.accepted != (item.confirmed or item.score >= self.threshold/100)
+                    or any(not (0 <= t <= 100 and 0 <= f < 240) for t, f in item.query+item.reference)):
+                raise ValueError("Invalid coherence example")
+        return self.model_dump(exclude={"manifest"})
+
+
 class TuningRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     kind: Literal["speed", "pitch"]
@@ -207,7 +253,7 @@ class TuningRequest(BaseModel):
 def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, calibration_dir=None,
                live_catalog=None, catalog_index=None, confidence=None, pair=None, robustness=None,
                demo_speech=None, adaptive=None, scale_reader=None, tuning=None, tuning_report=None,
-               hybrid_report=None, hybrid_validation=None):
+               hybrid_report=None, hybrid_validation=None, coherence=None):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -284,7 +330,7 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
     def live_info():
         return dict(tracks=live_catalog.tracks, demoSteps=len(live_catalog.demo)//STEP,
                     tuning=tuning is not None, tuningReport=tuning_report,
-                    hybridReport=hybrid_report, hybridValidation=hybrid_validation,
+                    hybridReport=hybrid_report, hybridValidation=hybrid_validation, coherence=coherence,
                     confidence=confidence, pair=pair, robustness=robustness, demos=list(demos),
                     adaptive=adaptive, demoPeaks=demo_peaks, scale=scale_reader is not None,
                     catalogSize=len(catalog_index.names) if catalog_index else 0,
@@ -326,6 +372,8 @@ def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0, cali
         result = frame.get("catalog")
         if "tuning" in frame and result:
             frame["hybrid"] = lab_hybrid.decide(frame["tuning"], lambda: result)
+            if coherence:
+                frame["coherence"] = lab_coherence.verify(tuning, query, frame["tuning"], frame["hybrid"])
         if adaptive and len(query) == MAX_SAMPLES and result and "error" not in result:
             rule = adaptive["margin"], adaptive["concentration"]
             try:
@@ -431,6 +479,7 @@ def main():
     parser.add_argument("--tuning-report", type=Path, help="Completed evaluate_tuning.py report")
     parser.add_argument("--hybrid-report", type=Path, help="Paired evaluate_tuning.py --hybrid report")
     parser.add_argument("--hybrid-validation", type=Path, help="Independent --hybrid --fresh-reports result")
+    parser.add_argument("--coherence-report", type=Path, help="Local coherence_study.py report")
     parser.add_argument("--demo-speech", type=Path, help="Trusted local voice clip; enable six demo conditions")
     parser.add_argument("--inspect-pair", nargs=2, type=Path, help="Compare a five-second excerpt to a second WAV")
     parser.add_argument("--start-sample", type=int, default=0, help="First sample of the excerpt at 44100 Hz")
@@ -439,6 +488,8 @@ def main():
     args = parser.parse_args()
     if args.tuning_index and not args.catalog:
         parser.error("--tuning-index requires --catalog")
+    if args.coherence_report and not args.tuning_index:
+        parser.error("--coherence-report requires --tuning-index")
     if args.hybrid_report and not args.tuning_report:
         parser.error("--hybrid-report requires --tuning-report")
     if args.hybrid_validation and not args.hybrid_report:
@@ -510,7 +561,14 @@ def main():
         if args.hybrid_validation:
             validation = HybridReport.model_validate_json(args.hybrid_validation.read_bytes())
             hybrid_validation = validation.comparison(args.catalog)
-        app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
+        coherence = None
+        if args.coherence_report:
+            with args.coherence_report.open("rb") as stream:
+                raw = stream.read(262145)
+            if len(raw) > 262144:
+                raise ValueError("Oversized coherence report")
+            coherence = CoherenceReport.model_validate_json(raw).checked(args.catalog)
+        app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port, coherence=coherence,
                          tuning=TuningIndex(args.catalog, args.tuning_index) if args.tuning_index else None,
                          tuning_report=tuning_report,
                          hybrid_report=hybrid_report, hybrid_validation=hybrid_validation,

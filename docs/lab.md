@@ -440,6 +440,46 @@ Esta regla puede recuperar rechazos, pero no elimina falsas aceptaciones
 espectrales. Revisa **Falso positivo** además de **ID correcta**. Es un
 experimento del lab, no una descripción del sistema comercial de Shazam.
 
+## 16 / Coherencia temporal
+
+En [la fase 16](http://127.0.0.1:8765/#coherence), elige un falso positivo
+de la fase 15 y alterna **Consulta**, **Referencia** y **Superponer**.
+Compáralo con el control correcto. Estos mapas no usan la cuadrícula lineal
+del motor original: son máximos locales de las 240 bandas logarítmicas de
+la fase 14, con un máximo de 350 por señal. Una columna representa 50 ms.
+
+**Verificación.** Se corrige el tono de la consulta en pasos de un cuarto
+de semitono. La posición de referencia para el cuadro t es el desplazamiento
+en cuadros más t × (1 + velocidad / 100), redondeada al cuadro más cercano.
+Se descartan posiciones fuera de la pista. Se resta de cada banda su media
+temporal y se mide el coseno entre las dos matrices aplanadas. Con menos de
+80 cuadros comunes o energía residual insuficiente se usa cero. Así, una
+frecuencia sostenida por sí sola no prueba que coincidan los cambios.
+
+La evidencia es el máximo entre cero, la ventaja espectral sobre el segundo
+y la mitad de la correlación. El umbral experimental fijo es 0,16. Una
+aceptación espectral se conserva con ventaja ≥ 0,16 o correlación ≥ 0,32.
+No se recuperan rechazos ni se eliminan confirmaciones por huellas. Estas
+cifras son decisiones del experimento, no probabilidades ni reglas del paper.
+
+**ROC parcial.** La entrada es la decisión de la fase 15, no todas las
+puntuaciones candidatas. **Sin filtro** reproduce esa decisión. Al aumentar
+el umbral se pueden perder aceptaciones, pero nunca ganarlas. Cada punto
+usa como denominador las conocidas (eje vertical) o las ausentes (horizontal).
+La detección no garantiza una ID correcta: revisa la tabla de errores.
+La curva puede ser vertical si no hubo falsos positivos iniciales.
+
+- **Diseño** usa la antigua validación de 30 + 30 pistas (semilla 1501).
+  Sus errores inspiraron la regla y ya no sirven como prueba independiente.
+- **Validación** usa 100 + 100 pistas (semilla 1601), excluyendo por ID las
+  muestras anteriores. Diez variantes de la misma pista no son diez pistas.
+  Si ajustas el umbral tras ver estos datos, reserva otra muestra para validarlo.
+
+El deslizador simula 101 umbrales en el navegador. Las capturas y demos de
+cinco segundos de la fase 08 usan siempre la regla fija y muestran la nueva
+decisión por separado. El campo de latencia del informe corresponde solo al
+híbrido de referencia, no incluye el filtro ni reconstruir los ejemplos.
+
 ## Referencia
 
 La tabla final usa el [motor original](../fingerprint.py) sin ruido y con su
