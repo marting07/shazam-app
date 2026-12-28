@@ -51,6 +51,7 @@ __pycache__/
 *.7z
 *.html
 !/docs/constellations.template.html
+!/docs/lab.html
 tmp/
 outputs/
 results/

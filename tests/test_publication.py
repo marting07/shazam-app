@@ -68,6 +68,17 @@ class PublicationTests(unittest.TestCase):
         self.assertTrue(policy.PUBLIC.fullmatch(".github/workflows/ci.yml"))
         self.assertFalse(policy.PUBLIC.fullmatch(".github/workflows/other.yml"))
 
+    def test_only_lab_assets_are_allowed_and_cannot_replace_shell_with_trace(self):
+        for name in ("docs/lab.html", "docs/lab.js", "docs/lab.css", "requirements-lab.txt"):
+            self.assertTrue(policy.PUBLIC.fullmatch(name))
+        for name in ("docs/lab-preview.html", "docs/other.js", "requirements-local.txt"):
+            self.assertFalse(policy.PUBLIC.fullmatch(name))
+        path = Path("docs/lab.html")
+        (self.root / path).parent.mkdir()
+        (self.root / path).write_text((ROOT / path).read_text() + '<script id="trace"></script>')
+        self.git("add", str(path))
+        self.assertIn("interactive lab shell", self.check("staged").stderr)
+
     def test_generated_viewer_rejected_even_under_template_name(self):
         path = Path("docs/constellations.template.html")
         target = self.root / path

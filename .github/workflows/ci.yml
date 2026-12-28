@@ -36,15 +36,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libportaudio2 libegl1 libgl1 libxkbcommon0
-          python -m pip install --require-hashes --only-binary=:all: -r requirements.txt
+          python -m pip install --require-hashes --only-binary=:all: -r requirements.txt -r requirements-lab.txt
           python -m pip check
           python -m venv "$RUNNER_TEMP/audit"
           "$RUNNER_TEMP/audit/bin/python" -m pip install --only-binary=:all: pip-audit==2.10.1
-          "$RUNNER_TEMP/audit/bin/pip-audit" --strict --disable-pip --no-deps -r requirements.txt
+          "$RUNNER_TEMP/audit/bin/pip-audit" --strict --disable-pip --no-deps -r requirements.txt -r requirements-lab.txt
       - name: Run tests and synthetic smoke test
         env:
           QT_QPA_PLATFORM: offscreen
         run: |
           python -m unittest discover -s tests
+          node --check docs/lab.js
           python build_db.py --music-dir music_db --output "$RUNNER_TEMP/demo.pkl"
           python evaluate_dataset.py --music-dir music_db --db-path "$RUNNER_TEMP/demo.pkl" --strict-coverage --require-all-correct

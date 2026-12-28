@@ -7,6 +7,31 @@ Before contributing, review the [publication safeguards](SECURITY.md) and
 
 [Guía en español y auditoría del motor](docs/auditoria.md) · [Figuras del artículo de Wang](https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2)
 
+## Interactive lab (optional)
+
+After the base setup, activate the project environment and run:
+
+```bash
+python -m pip install --require-hashes --only-binary=:all: -r requirements-lab.txt
+python -m pip check
+python lab_server.py
+```
+
+Open [the local lab](http://127.0.0.1:8765/). Stop it with Ctrl+C. It starts with
+two generated tones. **Entrada → WAV local** uses one second from the trusted
+file chosen at startup (default: `music_db/song_a.wav`). For an existing FMA subset:
+
+```bash
+python lab_server.py --wav data/subsets/fma_small_1000_wav/000/000200.wav --start 5.294
+```
+
+The [interactive guide](docs/lab.md) covers sampling, windows, peak selection,
+noise survival, pairing and quantization. This lab compares counts, not recognition
+accuracy. It never builds or modifies a fingerprint database. The original app
+and offline viewer do not need the optional packages.
+
+## Offline viewer
+
 After setup, generate an interactive, offline map of peaks, pairs and offset votes:
 
 ```bash

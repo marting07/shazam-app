@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>MiniShazam · Laboratorio de audio</title>
+ <link rel="stylesheet" href="/lab.css">
+ <script src="/lab.js" defer></script>
+</head>
+<body>
+ <header><div class="wrap bar">
+  <a class="brand" href="https://martinruiz.me/" aria-label="Martín Ruiz, portafolio">
+   <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <circle cx="22" cy="22" r="14.2"/><ellipse cx="22" cy="22" rx="22" ry="6.3" transform="rotate(-35 22 22)"/>
+    <circle cx="37" cy="9" r="2.4" fill="currentColor"/>
+   </svg><span>Martín Ruiz</span>
+  </a>
+  <button id="menu" aria-controls="links" aria-expanded="false">Menú</button>
+  <nav id="links" aria-label="Secciones">
+   <a href="#signal">Señal</a><a href="#peaks">Constelación</a><a href="#pairs">Huellas</a>
+   <a href="https://labrosa.ee.columbia.edu/~dpwe/papers/Wang03-shazam.pdf#page=2">Artículo ↗</a>
+   <a class="outline" href="https://github.com/marting07/shazam-app">GitHub　↗</a>
+  </nav>
+ </div></header>
+ <main>
+  <div class="intro"><div class="wrap hero">
+   <div>
+    <div class="tag">MiniShazam · Laboratorio de audio</div>
+    <h1>De la onda a <em>la huella.</em></h1>
+    <p>Experimenta con un segundo de sonido. Cambia su espectro, elige los picos y descubre cómo dos puntos se convierten en una huella.</p>
+    <div class="actions"><a class="primary" href="#signal">Experimentar　↓</a><a href="#pairs">Ver huellas　↘</a></div>
+   </div>
+   <figure><canvas id="ribbon" aria-label="Proyección artística de la señal actual"></canvas>
+    <figcaption id="live">Preparando la señal…</figcaption>
+   </figure>
+  </div></div>
+  <div class="rail"><div class="wrap row">
+   <label>Entrada <select id="source">
+    <option value="tones">Dos tonos</option><option value="tone">Un tono</option>
+    <option value="pulses">Dos pulsos</option><option value="clip">WAV local</option>
+   </select></label>
+   <span id="state" role="status">Conectando…</span>
+   <button id="reset">Restablecer</button>
+  </div></div>
+  <section id="signal"><div class="wrap">
+   <div class="tag">01　/　Procesamiento digital</div>
+   <h2>La señal y <em>su espectro.</em></h2>
+   <p>Prueba un experimento o ajusta cada parámetro. Los cambios se propagan a la constelación y a las huellas.</p>
+   <div class="choices" id="presets" aria-label="Experimentos">
+    <button data-case="alias">Aliasing</button><button data-case="leak">Fuga espectral</button>
+    <button data-case="resolve">Dos frecuencias</button><button data-case="time">Dos pulsos</button>
+    <button data-case="pad">Relleno con ceros</button>
+   </div>
+   <p class="note" id="guide"></p>
+   <div class="bench">
+    <div class="controls" id="dsp"></div>
+    <div>
+     <div class="row"><h3>Forma de onda</h3><small id="waveSpan">Primeras 256 muestras</small></div>
+     <canvas id="wave" aria-label="Amplitud en el tiempo"></canvas>
+     <div class="row"><h3>Espectro de magnitud</h3><label>Vista <select id="zoom"><option value="focus">Detalle</option><option value="full">Completa</option></select></label></div>
+     <canvas id="spectrum" aria-label="Magnitud máxima en dB por frecuencia"></canvas>
+     <div class="metrics" id="resolution"></div>
+     <p id="alias" class="note"></p>
+    </div>
+   </div>
+  </div></section>
+  <section id="peaks"><div class="wrap">
+   <div class="tag">02　/　Constructor de constelaciones</div>
+   <h2>Del espectro a <em>los picos.</em></h2>
+   <p>Cada punto parte de un máximo en una vecindad de 3 × 3. Cambia el criterio de selección y observa cuántos sobreviven al ruido.</p>
+   <div class="bench">
+    <div class="controls" id="selection"><p class="note" id="methodHelp"></p></div>
+    <div>
+     <div class="row"><div class="choices" id="layers"><button data-layer="heat">Espectrograma</button><button data-layer="both">Superponer</button><button data-layer="stars">Solo picos</button><button data-layer="noise">Supervivencia</button></div>
+      <select id="mapRange" aria-label="Rango vertical de ambos mapas"><option value="auto">Ajustar a picos</option><option value="full">Hasta Nyquist</option></select>
+     </div>
+     <canvas class="map" id="stars" aria-label="Espectrograma y picos seleccionados"></canvas>
+     <div id="survival" class="legend" hidden><span>Perdidos</span><span>Nuevos</span><span>Conservados</span></div>
+     <div class="metrics" id="density"></div>
+     <p id="bands" class="note"></p>
+     <p id="limit" role="status"></p>
+    </div>
+   </div>
+  </div></section>
+  <section id="pairs"><div class="wrap">
+   <div class="tag">03　/　Huellas acústicas</div>
+   <h2>Dos puntos, <em>una clave.</em></h2>
+   <p>Elige un ancla en el mapa. La zona azul delimita los destinos permitidos. Los primeros que cumplen las condiciones se conectan por tiempo y, en caso de empate, por frecuencia.</p>
+   <div class="bench">
+    <div class="controls" id="pairing"></div>
+    <div>
+     <div class="row" id="anchorTools">
+      <button id="previous" aria-label="Ancla anterior">←</button><span id="anchor"></span><button id="next" aria-label="Ancla siguiente">→</button>
+      <label>Par <select id="pair"></select></label>
+     </div>
+     <canvas class="map" id="zone" aria-label="Zona objetivo y pares del ancla seleccionada"></canvas>
+     <div class="legend"><span>Ancla</span><span>Destino</span><span>Zona objetivo</span></div>
+     <p id="coords" class="note"></p>
+     <div class="bits" id="bits"></div>
+     <output id="token"></output>
+     <div class="metrics" id="collisions"></div>
+     <p class="note">Una clave repetida no implica un error. Puede venir del mismo patrón o de redondear celdas distintas al mismo grupo. El tamaño estima solo claves de 36 bits en 5 bytes, sin tiempos, IDs ni objetos de Python.</p>
+    </div>
+   </div>
+  </div></section>
+  <section id="comparison"><div class="wrap">
+   <div class="tag">Control　/　MiniShazam v2</div>
+   <h2>Frente al <em>motor original.</em></h2>
+   <p>La referencia analiza la fuente limpia a 44.100 Hz con Hann de 4.096 muestras, salto de 512, umbral de −50 dB y hasta 10 destinos. No aplica la zona experimental. Cambiar el análisis no modifica el índice ni el motor.</p>
+   <table><thead><tr><th>Ruta</th><th>Picos</th><th>Pares</th><th>Claves únicas</th></tr></thead><tbody id="baseline"></tbody></table>
+   <p class="note">Los recuentos sirven para comparar densidad y repetición. No miden precisión de reconocimiento.</p>
+  </div></section>
+ </main>
+ <footer><div class="wrap row">MiniShazam · Cálculo local <a href="#signal">Volver a la señal ↑</a></div></footer>
+</body>
+</html>
