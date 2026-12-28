@@ -1,7 +1,7 @@
 """Loopback-only interactive laboratory. No uploads, filesystem API or persistence."""
 
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -14,7 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 import uvicorn
 
 import fingerprint as fp
-from lab_experiment import SOURCE_RATE, Settings, experiment, reference, samples
+from lab_experiment import (SOURCE_RATE, Settings, at_rate, experiment, index_tracks,
+                            query_index, reference, samples)
 
 
 ROOT = Path(__file__).resolve().parent
@@ -57,7 +58,7 @@ class Parameters(BaseModel):
         return self
 
 
-def create_app(clip, port=8765):
+def create_app(clip, port=8765, *, context=None, alternatives=(), offset=0):
     if clip.shape != (SOURCE_RATE,) or not np.isfinite(clip).all():
         raise ValueError("Expected one second of finite mono audio at 44100 Hz")
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -108,6 +109,17 @@ def create_app(clip, port=8765):
                        phase=phase, amplitude=amplitude)
         return reference(samples(cfg, clip, SOURCE_RATE))
 
+    @lru_cache(maxsize=1)
+    def catalog(cfg):
+        if cfg.source == "clip" and context is not None:
+            name, audio = context
+            source = name, at_rate(audio, cfg.rate)
+        else:
+            source = "Señal limpia", samples(cfg, clip, cfg.rate)
+        tracks = [source]
+        tracks.extend((name, at_rate(audio, cfg.rate)) for name, audio in alternatives)
+        return index_tracks(cfg, tracks)
+
     @app.post("/api/experiment")
     def run(params: Parameters):
         if not lock.acquire(blocking=False):
@@ -115,7 +127,11 @@ def create_app(clip, port=8765):
         try:
             cfg = Settings(**params.model_dump())
             fixed = baseline(cfg.source, cfg.frequency, cfg.spacing, cfg.phase, cfg.amplitude)
-            return JSONResponse(experiment(cfg, clip, fixed))
+            data = experiment(cfg, clip, fixed)
+            index = catalog(replace(cfg, noise=0))
+            data["index"] = query_index(data, index)
+            data["index"]["originSeconds"] = offset if cfg.source == "clip" else 0
+            return JSONResponse(data)
         finally:
             lock.release()
 
@@ -126,6 +142,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--wav", type=Path, default=ROOT / "music_db/song_a.wav")
     parser.add_argument("--start", type=float, default=0, help="Start of the one-second clip in seconds")
+    parser.add_argument("--compare", type=Path, action="append",
+                        help="Additional trusted WAV (repeat up to three times)")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or not np.isfinite(args.start) or args.start < 0:
@@ -134,7 +152,27 @@ def main():
     if args.start > len(audio)/SOURCE_RATE - 1:
         parser.error("Choose a start with at least one second of remaining audio")
     start = round(args.start * SOURCE_RATE)
-    app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port)
+    paths = args.compare or [ROOT / "music_db/song_b.wav", ROOT / "music_db/song_c.wav"]
+    if len(paths) > 3:
+        parser.error("Use at most three comparison tracks")
+    alternatives = []
+    seen = {args.wav.resolve()}
+    for path in paths:
+        if path.resolve() in seen:
+            continue
+        seen.add(path.resolve())
+        _, other = fp.FingerprintDB._load_audio_mono_float32(str(path))
+        if len(other) < SOURCE_RATE or not np.isfinite(other[:3*SOURCE_RATE]).all():
+            parser.error("Comparison tracks need at least one second and finite samples")
+        alternatives.append((path.stem, other[:3*SOURCE_RATE].copy()))
+        del other
+    left = max(0, min(start-SOURCE_RATE, len(audio)-3*SOURCE_RATE))
+    excerpt = audio[left:left+3*SOURCE_RATE].copy()
+    if not np.isfinite(excerpt).all():
+        parser.error("The reference contains non-finite audio")
+    app = create_app(audio[start:start + SOURCE_RATE].copy(), args.port,
+                     context=(args.wav.stem, excerpt), alternatives=alternatives,
+                     offset=(start-left)/SOURCE_RATE)
     del audio
     uvicorn.run(app, host="127.0.0.1", port=args.port, proxy_headers=False,
                 access_log=False, limit_concurrency=12, ws="none")

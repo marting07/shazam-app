@@ -85,7 +85,9 @@ correcto de `verify` emitido por GitHub Actions.
   temporales. Ejecuta el análisis con datos locales de confianza.
 - Usa el laboratorio interactivo solo en un equipo de confianza. No publiques
   su puerto ni uses túneles. La API local no autentica a otros procesos del
-  equipo y devuelve 256 muestras de la señal y datos derivados. El servidor
+  equipo y devuelve 256 muestras de la señal, nombres de pistas sin directorios
+  ni extensiones y datos derivados del índice experimental. Usa archivos de
+  confianza. Los extractos e índice se mantienen en memoria. El servidor
   solo sirve los tres archivos de interfaz `docs/lab.html`, `docs/lab.js` y
   `docs/lab.css`. No guardes resultados ni datos de audio en esas rutas.
 - La lectura restringida de v2 bloquea referencias globales de Python, pero
